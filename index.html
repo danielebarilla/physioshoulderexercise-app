@@ -2003,6 +2003,27 @@ function delScheda(id) {
 }
 
 // ---- PAZIENTI ----
+// Crea una nuova scheda vuota per un paziente già in archivio (stesso nome e stesso tipo dell'ultima scheda)
+function nuovaSchedaPaziente(nomeEnc) {
+  const nome = decodeURIComponent(nomeEnc);
+  if (giorni.some(g => g.esercizi.length) && !confirm('C\'è una scheda in costruzione: verrà sostituita da una nuova scheda vuota. Continuare?')) return;
+  const sc = schede.filter(x => x.nome === nome);
+  const amb = (sc[sc.length - 1] || {}).ambito || 'palestra';
+  giorni = [{ nome: '', esercizi: [] }];
+  giornoAttivo = 0;
+  setGiorni(1, document.querySelector('.day-btn[data-n="1"]'));
+  gAmbito = amb === 'palestra' ? 'riabilitazione' : 'palestra';   // forza l'aggiornamento dei pulsanti
+  setAmbitoScheda(amb);
+  document.getElementById('g-nome').value = nome;
+  document.getElementById('g-data').valueAsDate = new Date();
+  document.getElementById('g-note-generali').value = '';
+  document.getElementById('g-obiettivi').value = '';
+  document.getElementById('g-giorno-nome').value = '';
+  renderGiornoTabs(); renderGiorniContainer();
+  goTo('genera', document.querySelectorAll('.nav-tab')[2]);
+  window.scrollTo(0, 0);
+}
+
 function renderPazienti() {
   const el = document.getElementById('list-pazienti');
   const map = {};
@@ -2019,6 +2040,9 @@ function renderPazienti() {
         <div>
           <div class="card-title">${n}</div>
           <div class="card-sub">${ss.length} scheda${ss.length>1?'e':''}</div>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-primary btn-sm" onclick="nuovaSchedaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')">➕ Nuova scheda</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
