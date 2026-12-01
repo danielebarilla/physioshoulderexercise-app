@@ -302,6 +302,11 @@
     .scheda-preview { border:none; }
     .esercizio-row:hover { background:#fff; }
   }
+
+  .legenda-block { padding:12px 24px 14px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
+  .legenda-block .label { font-weight:700; font-size:13px; color:#004640; margin-bottom:6px; }
+  .legenda-item { font-size:11px; color:#5a6b68; line-height:1.5; margin-bottom:4px; }
+  .legenda-item strong { color:#004640; }
 </style>
 </head>
 <body>
@@ -325,6 +330,10 @@
       <div class="section-sub" id="count-esercizi">0 esercizi salvati</div>
     </div>
     <button class="btn btn-primary" id="btn-nuovo-eserc">+ Nuovo esercizio</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:12px">
+    <button id="amb-palestra" class="btn btn-primary btn-sm" onclick="setAmbitoEs('palestra')">🏋️ Palestra</button>
+    <button id="amb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoEs('riabilitazione')">🩺 Riabilitazione</button>
   </div>
   <div class="search-bar">
     <input type="text" id="search-esercizi" placeholder="Cerca per nome, zona, descrizione…" oninput="renderEsercizi()">
@@ -412,6 +421,10 @@
       <!-- DATI PAZIENTE -->
       <div class="card">
         <div class="card-title" style="margin-bottom:14px">Dati paziente</div>
+        <div style="display:flex;gap:8px;margin-bottom:12px">
+          <button id="gamb-palestra" class="btn btn-primary btn-sm" onclick="setAmbitoScheda('palestra')">🏋️ Palestra</button>
+          <button id="gamb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoScheda('riabilitazione')">🩺 Riabilitazione</button>
+        </div>
         <div class="form-grid">
           <div class="field full"><label>Nome paziente *</label><input id="g-nome" placeholder="Es. Mario Rossi"></div>
           <div class="field full"><label>Data</label><input id="g-data" type="date"></div>
@@ -855,6 +868,10 @@ function seedEsercizi() {
   ];
 }
 
+let glossario = [];
+let ambitoEs = 'palestra';   // elenco esercizi: palestra | riabilitazione
+let gAmbito  = 'palestra';   // tipo della scheda in costruzione
+
 function uid() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
 
 // ===================================================================
@@ -896,14 +913,15 @@ function esercizioToRow(e) {
   return {
     id: e.id, nome: e.nome || '', zona: e.zona || '', fase: e.fase || '',
     serie: e.serie ?? null, rip: e.rip || '', rec: e.rec || '', mat: e.mat || '',
-    pct: e.pct || '', link: e.link || '', desc_: e.desc || '', note: e.note || ''
+    pct: e.pct || '', link: e.link || '', desc_: e.desc || '', note: e.note || '',
+    ambito: e.ambito || 'palestra'
   };
 }
 function rowToEsercizio(r) {
   return {
     id: r.id, nome: r.nome, zona: r.zona, fase: r.fase, serie: r.serie,
     rip: r.rip, rec: r.rec, mat: r.mat, pct: r.pct, link: r.link,
-    desc: r.desc_, note: r.note
+    desc: r.desc_, note: r.note, ambito: r.ambito || 'palestra'
   };
 }
 function schedaToRow(s) {
@@ -913,6 +931,7 @@ function schedaToRow(s) {
     giorni: { days: s.giorni || [], data: s.data || '', freq: s.freq || '', obiettivi: s.obiettivi || '' },
     num_giorni: s.numGiorni || 1,
     html: s.html || '',
+    ambito: s.ambito || 'palestra',
     versioni: s.versioni || [],
     created_at: s.createdAt || new Date().toISOString(),
     updated_at: s.updatedAt || s.createdAt || new Date().toISOString()
@@ -924,7 +943,7 @@ function rowToScheda(r) {
     id: r.id, nome: r.nome, zona: r.zona, fase: r.fase, noteGen: r.note,
     giorni: Array.isArray(extra) ? extra : (extra.days || []),
     data: extra.data || '', freq: extra.freq || '', obiettivi: extra.obiettivi || '',
-    numGiorni: r.num_giorni || 1, html: r.html, versioni: r.versioni || [],
+    numGiorni: r.num_giorni || 1, html: r.html, ambito: r.ambito || 'palestra', versioni: r.versioni || [],
     createdAt: r.created_at, updatedAt: r.updated_at
   };
 }
@@ -1043,7 +1062,24 @@ async function syncToSupabase() {
 }
 
 // ---- caricamento iniziale ----
+async function caricaGlossario() {
+  try { glossario = JSON.parse(localStorage.getItem('ps_glossario') || '[]'); } catch (e) { glossario = []; }
+  if (!sb || !navigator.onLine) return;
+  try {
+    const { data, error } = await sb.from('glossario').select('*').order('ordine');
+    if (error) throw error;
+    if (data && data.length) { glossario = data; localStorage.setItem('ps_glossario', JSON.stringify(data)); }
+  } catch (err) { console.error('Errore caricamento glossario:', err); }
+}
+function legendaGlossarioHtml(ambito) {
+  if (ambito !== 'riabilitazione' || !glossario.length) return '';
+  return '<div class="legenda-block"><div class="label">📖 Legenda</div>'
+    + glossario.map(g => '<div class="legenda-item"><strong>' + g.termine + (g.nome_esteso ? ' — ' + g.nome_esteso : '') + '.</strong> ' + (g.definizione || '') + '</div>').join('')
+    + '</div>';
+}
+
 async function initData() {
+  caricaGlossario();
   loadCache(); // mostra subito quello che c'è in cache offline
   renderAllPages();
 
@@ -1188,6 +1224,15 @@ function resetFiltri() {
   renderEsercizi();
 }
 
+function setAmbitoEs(a) {
+  ambitoEs = a;
+  ['palestra','riabilitazione'].forEach(k => {
+    const b = document.getElementById('amb-' + k);
+    if (b) { b.classList.toggle('btn-primary', k === a); b.classList.toggle('btn-secondary', k !== a); }
+  });
+  renderEsercizi();
+}
+
 function renderEsercizi() {
   const q         = (document.getElementById('search-esercizi').value||'').toLowerCase();
   const distretto = document.getElementById('filter-distretto')?.value || '';
@@ -1198,9 +1243,10 @@ function renderEsercizi() {
     const m = !q || e.nome.toLowerCase().includes(q)||(e.zona||'').toLowerCase().includes(q)||(e.desc||'').toLowerCase().includes(q);
     const matOk = !mat || (e.mat||'').toLowerCase().includes(mat.toLowerCase());
     const distOk = !distretto || DISTRETTI[distretto]?.includes(e.zona);
-    return m && distOk && (!zona||e.zona===zona) && (!fase||e.fase===fase) && matOk;
+    return (e.ambito || 'palestra') === ambitoEs && m && distOk && (!zona||e.zona===zona) && (!fase||e.fase===fase) && matOk;
   });
-  document.getElementById('count-esercizi').textContent = esercizi.length + ' esercizi nel database';
+  const nAmb = esercizi.filter(e => (e.ambito || 'palestra') === ambitoEs).length;
+  document.getElementById('count-esercizi').textContent = nAmb + (ambitoEs === 'riabilitazione' ? ' esercizi di riabilitazione' : ' esercizi di palestra');
   const el = document.getElementById('list-esercizi');
   if(!f.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🔍</div><p>Nessun esercizio trovato</p></div>'; return; }
   el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th>Rec.</th><th>Livello</th><th>Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
@@ -1272,6 +1318,7 @@ function salvaEsercizio() {
     link:document.getElementById('e-link').value.trim(),
     desc:document.getElementById('e-desc').value.trim(),
     note:document.getElementById('e-note').value.trim(),
+    ambito: (id && (esercizi.find(x=>x.id===id) || {}).ambito) || ambitoEs,
   };
   if (id) {
     const i = esercizi.findIndex(x => x.id === id);
@@ -1523,12 +1570,28 @@ function updateZonaSpecifica() {
   renderPicker();
 }
 
+function setAmbitoScheda(a) {
+  if (a === gAmbito) return;
+  if (giorni.some(g => g.esercizi.length) && !confirm('Cambiando tipo di scheda gli esercizi già inseriti verranno rimossi. Continuare?')) return;
+  gAmbito = a;
+  giorni = Array.from({length: numGiorni}, () => ({ nome: '', esercizi: [] }));
+  ['palestra','riabilitazione'].forEach(k => {
+    const b = document.getElementById('gamb-' + k);
+    if (b) { b.classList.toggle('btn-primary', k === a); b.classList.toggle('btn-secondary', k !== a); }
+  });
+  const ta = document.getElementById('g-note-generali');
+  if (ta) ta.placeholder = a === 'riabilitazione'
+    ? 'Come progredire durante la settimana (testo libero, es. giorni di tecnica / sala pesi, ghiaccio, videochiamata di aggiornamento…)'
+    : 'Es. Eseguire gli esercizi a piedi scalzi su superficie piana. Riscaldarsi 5 minuti prima di iniziare…';
+  renderGiornoTabs(); renderGiorniContainer(); renderPicker();
+}
+
 function renderPicker() {
   const distretto = document.getElementById('g-distretto')?.value || '';
   const zonaSpec  = document.getElementById('g-zona-specifica')?.value || '';
   const fase      = document.getElementById('g-fase')?.value || '';
   const mat       = document.getElementById('g-mat')?.value || '';
-  let opts = esercizi;
+  let opts = esercizi.filter(e => (e.ambito || 'palestra') === gAmbito);
   if (distretto) opts = opts.filter(e => DISTRETTI[distretto]?.includes(e.zona));
   if (zonaSpec)  opts = opts.filter(e => e.zona === zonaSpec);
   if (fase)      opts = opts.filter(e => !e.fase || e.fase === fase);
@@ -1588,7 +1651,7 @@ function buildSchedaHTML(inline) {
     + '<div class="scheda-header">'
     + '<div class="scheda-header-inner">'
     + '<div>'
-    + '<h2>Scheda di allenamento</h2>'
+    + '<h2>' + (gAmbito === 'riabilitazione' ? 'Programma di riabilitazione' : 'Scheda di allenamento') + '</h2>'
     + '<div class="meta"><strong>Paziente:</strong> ' + nome + ' &nbsp;|&nbsp; <strong>Data:</strong> ' + dataStr + ' &nbsp;|&nbsp; <strong>Frequenza:</strong> ' + freqLabel + '</div>'
     + '</div>'
     + logoTag
@@ -1598,7 +1661,7 @@ function buildSchedaHTML(inline) {
   // NOTE GENERALI
   if (noteGen) {
     out += `<div class="note-generali-block">
-      <div class="label">📋 Note per il paziente</div>
+      <div class="label">${gAmbito === 'riabilitazione' ? '📋 Come progredire durante la settimana' : '📋 Note per il paziente'}</div>
       <div class="testo">${noteGen}</div>
     </div>`;
   }
@@ -1634,6 +1697,7 @@ function buildSchedaHTML(inline) {
     });
   }
 
+  out += legendaGlossarioHtml(gAmbito);
   out += `<div class="scheda-footer">
     <span>In caso di dolore, interrompere l'esercizio e contattare il fisioterapista.</span>
     ${SOCIAL_FOOTER_HTML}
@@ -1677,6 +1741,10 @@ const PRINT_CSS = `
   .note-generali-block { padding:12px 24px; background:#fffbeb; border-bottom:1px solid #f5c96a; }
   .note-generali-block .label { font-weight:700; font-size:14px; color:#004640; display:flex; align-items:center; margin-bottom:4px; }
   .note-generali-block .testo { font-size:12px; color:#5a6b68; line-height:1.5; white-space:pre-line; }
+  .legenda-block { padding:12px 24px 14px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
+  .legenda-block .label { font-weight:700; font-size:13px; color:#004640; margin-bottom:6px; }
+  .legenda-item { font-size:11px; color:#5a6b68; line-height:1.5; margin-bottom:4px; }
+  .legenda-item strong { color:#004640; }
 `;
 
 
@@ -1784,8 +1852,14 @@ async function condividiHtml(contenutoHtml, titolo) {
     console.warn('Condivisione nativa non riuscita, uso il download:', e);
   }
 
-  // 2) Fallback: download del file .html
+  // 2) Fallback. iPhone/iPad senza supporto alla condivisione di file: apre la scheda in una nuova
+  //    scheda di Safari (da lì si usa il tasto Condividi). Altrove: download del file .html.
   const url = URL.createObjectURL(blob);
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIOS) {
+    const w = window.open(url, '_blank');
+    if (w) { showToast('📤 Scheda aperta: usa il tasto Condividi di Safari', 4000); return; }
+  }
   const a = document.createElement('a');
   a.href = url; a.download = fileName;
   document.body.appendChild(a); a.click();
@@ -1844,7 +1918,7 @@ function salvaScheda() {
   const risS = buildSchedaHTML(true);
   const snapshot = giorni.map(g => ({ nome: g.nome, esercizi: [...g.esercizi] }));
   const nuovaScheda = {
-    id: uid(), ...risS.meta, giorni: snapshot, numGiorni, html: risS.schedaHtml,
+    id: uid(), ...risS.meta, ambito: gAmbito, giorni: snapshot, numGiorni, html: risS.schedaHtml,
     createdAt: new Date().toISOString()
   };
   schede.push(nuovaScheda);
@@ -1895,6 +1969,7 @@ function renderSchede() {
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
+        ${s.ambito === 'riabilitazione' ? '<span class="badge badge-honey">🩺 Riabilitazione</span>' : ''}
         ${s.fase ? '<span class="badge badge-gray">'+s.fase+'</span>' : ''}
         ${s.freq ? '<span class="badge badge-pine">'+s.freq+'</span>' : ''}
         ${giorniInfo}
@@ -1978,7 +2053,7 @@ function renderModPicker() {
   const zonaSpec = document.getElementById('mod-zona-specifica')?.value || '';
   const fase     = document.getElementById('mod-fase-filter')?.value || '';
   const mat      = document.getElementById('mod-mat')?.value || '';
-  let opts = esercizi;
+  let opts = esercizi.filter(e => (e.ambito || 'palestra') === ((schede.find(x => x.id === schedaInModifica) || {}).ambito || 'palestra'));
   if (dist)     opts = opts.filter(e => DISTRETTI[dist]?.includes(e.zona));
   if (zonaSpec) opts = opts.filter(e => e.zona === zonaSpec);
   if (fase)     opts = opts.filter(e => !e.fase || e.fase === fase);
@@ -2185,6 +2260,7 @@ function salvaModifica() {
     noteGen: nuoveNote,
     giorni: modGiorni,
     numGiorni: modGiorni.length,
+    ambito: s.ambito || 'palestra',
   });
 
   // Archivia versione precedente in s.versioni[]
@@ -2220,7 +2296,7 @@ function salvaModifica() {
 }
 
 function buildVersioneHTML(cfg) {
-  const { nome, data, zona, fase, noteGen, giorni, numGiorni } = cfg;
+  const { nome, data, zona, fase, noteGen, giorni, numGiorni, ambito } = cfg;
   const freqLabel = numGiorni === 1 ? '1 giorno / settimana'
                   : numGiorni === 2 ? '2 giorni / settimana'
                   : '3 giorni / settimana';
@@ -2229,7 +2305,7 @@ function buildVersioneHTML(cfg) {
     + '<div class="scheda-header">'
     + '<div class="scheda-header-inner">'
     + '<div>'
-    + '<h2>Scheda di allenamento</h2>'
+    + '<h2>' + (ambito === 'riabilitazione' ? 'Programma di riabilitazione' : 'Scheda di allenamento') + '</h2>'
     + '<div class="meta"><strong>Paziente:</strong> ' + nome + ' &nbsp;|&nbsp; <strong>Data:</strong> ' + data + ' &nbsp;|&nbsp; <strong>Frequenza:</strong> ' + freqLabel + '</div>'
     + (zona ? '<div class="meta"><strong>Zona target:</strong> ' + zona + (fase ? ' &nbsp;|&nbsp; <strong>Livello:</strong> ' + fase : '') + '</div>' : '')
     + '</div>'
@@ -2239,7 +2315,7 @@ function buildVersioneHTML(cfg) {
 
   if (noteGen) {
     out += `<div class="note-generali-block">
-      <div class="label">📋 Note per il paziente</div>
+      <div class="label">${ambito === 'riabilitazione' ? '📋 Come progredire durante la settimana' : '📋 Note per il paziente'}</div>
       <div class="testo">${noteGen}</div>
     </div>`;
   }
@@ -2274,6 +2350,7 @@ function buildVersioneHTML(cfg) {
     });
   }
 
+  out += legendaGlossarioHtml(ambito);
   out += `<div class="scheda-footer">
     <span>In caso di dolore, interrompere l'esercizio e contattare il fisioterapista.</span>
     ${SOCIAL_FOOTER_HTML}
