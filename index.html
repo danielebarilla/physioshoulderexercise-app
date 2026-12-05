@@ -2076,7 +2076,7 @@ async function loginAdmin() {
   if (error) { showToast('⚠️ Accesso non riuscito: ' + error.message, 4000); return; }
   renderAccesso(); aggiornaBadgeAccessi();
 }
-async function logoutAdmin() { await sb.auth.signOut(); renderAccesso(); document.querySelectorAll('.acc-badge').forEach(e => e.textContent = ''); }
+async function logoutAdmin() { await sb.auth.signOut(); location.reload(); }
 
 async function renderAccesso() {
   const body = document.getElementById('accesso-body');
@@ -2552,7 +2552,55 @@ function buildVersioneHTML(cfg) {
 
 // ---- INIT ----
 document.getElementById('g-data').valueAsDate = new Date();
-initData();
+// ── ACCESSO OBBLIGATORIO (solo l'amministratore entra nell'app) ──
+function mostraGate(msg) {
+  return new Promise(resolve => {
+    let g = document.getElementById('login-gate');
+    if (!g) {
+      g = document.createElement('div'); g.id = 'login-gate';
+      g.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#1d4742;display:flex;align-items:center;justify-content:center;padding:20px';
+      document.body.appendChild(g);
+    }
+    g.innerHTML = `<div style="background:#fff;border-radius:14px;padding:26px;width:100%;max-width:380px">
+      <div style="font-size:19px;font-weight:700;color:#004640">Physio Shoulder</div>
+      <div style="font-size:13px;color:#5a6b68;margin:4px 0 16px">Accedi per continuare</div>
+      <div class="field" style="margin-bottom:10px"><label>Email</label><input id="gate-email" type="email" autocomplete="username"></div>
+      <div class="field" style="margin-bottom:12px"><label>Password</label><input id="gate-pw" type="password" autocomplete="current-password"></div>
+      <div id="gate-msg" style="font-size:13px;color:#b3261e;min-height:18px;margin-bottom:8px">${msg || ''}</div>
+      <button class="btn btn-primary" id="gate-btn" style="width:100%;justify-content:center">Accedi</button></div>`;
+    const entra = async () => {
+      const email = document.getElementById('gate-email').value.trim();
+      const pw = document.getElementById('gate-pw').value;
+      const m = document.getElementById('gate-msg');
+      if (!email || !pw) { m.textContent = 'Inserisci email e password.'; return; }
+      m.textContent = '';
+      const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+      if (error) { m.textContent = 'Accesso non riuscito: email o password errate.'; return; }
+      const { data: ok } = await sb.rpc('is_admin');
+      if (ok !== true) { await sb.auth.signOut(); m.textContent = 'Questo account non è autorizzato.'; return; }
+      g.remove(); resolve();
+    };
+    document.getElementById('gate-btn').onclick = entra;
+    g.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') entra(); }));
+  });
+}
+
+async function avviaApp() {
+  if (sb) {
+    let sess = null;
+    try { const { data } = await sb.auth.getSession(); sess = data && data.session; } catch (e) {}
+    if (!sess && navigator.onLine) {
+      await mostraGate();
+    } else if (sess && navigator.onLine) {
+      try {
+        const { data: ok } = await sb.rpc('is_admin');
+        if (ok !== true) { await sb.auth.signOut(); await mostraGate('Questo account non è autorizzato.'); }
+      } catch (e) { /* rete instabile: si prosegue con la cache */ }
+    }
+  }
+  initData();
+}
+avviaApp();
 
 // ---- PWA: registrazione service worker ----
 if ('serviceWorker' in navigator) {
