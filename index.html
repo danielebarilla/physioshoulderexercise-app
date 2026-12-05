@@ -303,9 +303,9 @@
     .esercizio-row:hover { background:#fff; }
   }
 
-  .legenda-block { padding:12px 24px 14px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
-  .legenda-block .label { font-weight:700; font-size:13px; color:#004640; margin-bottom:6px; }
-  .legenda-item { font-size:11px; color:#5a6b68; line-height:1.5; margin-bottom:4px; }
+  .legenda-block { padding:10px 24px 12px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
+  .legenda-block .label { font-weight:700; font-size:10px; color:#004640; margin-bottom:4px; }
+  .legenda-item { font-size:9px; color:#5a6b68; line-height:1.45; margin-bottom:3px; }
   .legenda-item strong { color:#004640; }
 </style>
 </head>
@@ -418,6 +418,13 @@
 
     <!-- COLONNA SX: form -->
     <div>
+      <!-- MODELLO -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px">Modello di scheda</div>
+        <div class="field full"><select id="g-modello" onchange="caricaModello(this.value)"><option value="">— scheda vuota —</option></select></div>
+        <div style="font-size:11px;color:var(--gray600);margin-top:6px;line-height:1.4">Carica una scheda pre-impostata (esercizi, parametri, note), poi modificala per il paziente. Per crearne una: componi la scheda e usa «Salva come modello».</div>
+      </div>
+
       <!-- DATI PAZIENTE -->
       <div class="card">
         <div class="card-title" style="margin-bottom:14px">Dati paziente</div>
@@ -426,8 +433,10 @@
           <button id="gamb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoScheda('riabilitazione')">🩺 Riabilitazione</button>
         </div>
         <div class="form-grid">
-          <div class="field full"><label>Nome paziente *</label><input id="g-nome" placeholder="Es. Mario Rossi"></div>
-          <div class="field full"><label>Data</label><input id="g-data" type="date"></div>
+          <div class="field"><label>Nome *</label><input id="g-paz-nome" placeholder="Es. Mario"></div>
+          <div class="field"><label>Cognome *</label><input id="g-paz-cognome" placeholder="Es. Rossi"></div>
+          <div class="field full"><label>Diagnosi / tipo di infortunio</label><input id="g-diagnosi" placeholder="Es. Lesione cuffia dei rotatori, instabilità anteriore…"></div>
+          <div class="field full"><label>Data creazione scheda</label><input id="g-data" type="date"></div>
           <div class="field full"><label>Note generali per il paziente</label>
             <textarea id="g-note-generali" placeholder="Es. Eseguire gli esercizi a piedi scalzi su superficie piana. Riscaldarsi 5 minuti prima di iniziare…" style="min-height:72px"></textarea>
           </div>
@@ -523,6 +532,7 @@
       <div id="giorni-container"></div>
       <div class="btn-group no-print" style="margin-top:4px;flex-wrap:wrap">
         <button class="btn btn-honey" onclick="salvaScheda()">💾 Salva scheda</button>
+        <button class="btn btn-secondary" onclick="salvaComeModello()">📑 Salva come modello</button>
         <button class="btn btn-primary" onclick="anteprimaScheda()">👁 Anteprima</button>
         <button class="btn btn-secondary" onclick="stampaScheda()">🖨 Stampa / PDF</button>
         <button class="btn btn-secondary" onclick="condividiDaEditor()">📤 Condividi HTML</button>
@@ -670,6 +680,10 @@
       <div class="field">
         <label>Nome paziente</label>
         <input id="mod-nome" type="text">
+      </div>
+      <div class="field">
+        <label>Diagnosi / infortunio</label>
+        <input id="mod-diagnosi" type="text">
       </div>
       <div class="field">
         <label>Data aggiornamento</label>
@@ -933,7 +947,9 @@ function schedaToRow(s) {
   return {
     id: s.id, nome: s.nome || '', zona: s.zona || '', fase: s.fase || '',
     note: s.noteGen || '',
-    giorni: { days: s.giorni || [], data: s.data || '', freq: s.freq || '', obiettivi: s.obiettivi || '' },
+    giorni: { days: s.giorni || [], data: s.data || '', freq: s.freq || '', obiettivi: s.obiettivi || '',
+      modello: !!s.modello, pazNome: s.pazNome || '', pazCognome: s.pazCognome || '', nascita: s.nascita || '', lato: s.lato || '',
+      diagnosi: s.diagnosi || '', dataEvento: s.dataEvento || '', trattamento: s.trattamento || '', sport: s.sport || '' },
     num_giorni: s.numGiorni || 1,
     html: s.html || '',
     ambito: s.ambito || 'palestra',
@@ -948,6 +964,8 @@ function rowToScheda(r) {
     id: r.id, nome: r.nome, zona: r.zona, fase: r.fase, noteGen: r.note,
     giorni: Array.isArray(extra) ? extra : (extra.days || []),
     data: extra.data || '', freq: extra.freq || '', obiettivi: extra.obiettivi || '',
+    modello: !!extra.modello, pazNome: extra.pazNome || '', pazCognome: extra.pazCognome || '', nascita: extra.nascita || '', lato: extra.lato || '',
+    diagnosi: extra.diagnosi || '', dataEvento: extra.dataEvento || '', trattamento: extra.trattamento || '', sport: extra.sport || '',
     numGiorni: r.num_giorni || 1, html: r.html, ambito: r.ambito || 'palestra', versioni: r.versioni || [],
     createdAt: r.created_at, updatedAt: r.updated_at
   };
@@ -1201,7 +1219,7 @@ function goTo(page, btn) {
   btn.classList.add('active');
   if(page==='esercizi') renderEsercizi();
   if(page==='schede') renderSchede();
-  if(page==='genera') { renderPicker(); renderGiornoTabs(); renderGiorniContainer(); }
+  if(page==='genera') { renderSelectModelli(); renderPicker(); renderGiornoTabs(); renderGiorniContainer(); }
   if(page==='pazienti') renderPazienti();
 }
 function openModal(id) { document.getElementById(id).classList.add('open'); }
@@ -1245,7 +1263,7 @@ function renderEsercizi() {
   const fase = document.getElementById('filter-fase').value;
   const mat  = document.getElementById('filter-mat')?.value || '';
   let f = esercizi.filter(e => {
-    const m = !q || e.nome.toLowerCase().includes(q)||(e.zona||'').toLowerCase().includes(q)||(e.desc||'').toLowerCase().includes(q);
+    const m = !q || e.nome.toLowerCase().includes(q)||(e.zona||'').toLowerCase().includes(q);
     const matOk = !mat || (e.mat||'').toLowerCase().includes(mat.toLowerCase());
     const distOk = !distretto || DISTRETTI[distretto]?.includes(e.zona);
     return (e.ambito || 'palestra') === ambitoEs && m && distOk && (!zona||e.zona===zona) && (!fase||e.fase===fase) && matOk;
@@ -1256,7 +1274,7 @@ function renderEsercizi() {
   if(!f.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🔍</div><p>Nessun esercizio trovato</p></div>'; return; }
   el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th>Rec.</th><th>Livello</th><th>Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
     f.map(e=>`<tr>
-      <td><strong>${e.nome}</strong>${e.desc?'<br><span style="font-size:11px;color:#5a6b68">'+e.desc.slice(0,70)+(e.desc.length>70?'…':'')+'</span>':''}</td>
+      <td><strong>${e.nome}</strong></td>
       <td style="font-size:12px;cursor:pointer" onclick="setFilterMat('${e.mat||''}'" title="Filtra per questa attrezzatura">${e.mat||'—'}</td>
       <td><span class="badge badge-pine">${e.zona||'—'}</span></td>
       <td style="white-space:nowrap;font-weight:600">${e.serie||'—'} × ${e.rip||'—'}</td>
@@ -1589,6 +1607,7 @@ function setAmbitoScheda(a) {
     ? 'Come progredire durante la settimana (testo libero, es. giorni di tecnica / sala pesi, ghiaccio, videochiamata di aggiornamento…)'
     : 'Es. Eseguire gli esercizi a piedi scalzi su superficie piana. Riscaldarsi 5 minuti prima di iniziare…';
   renderGiornoTabs(); renderGiorniContainer(); renderPicker();
+  if (typeof renderSelectModelli === 'function') renderSelectModelli();
 }
 
 function renderPicker() {
@@ -1622,10 +1641,136 @@ function rmSlot(g, i) {
   renderGiorniContainer();
 }
 
+// ---- DATI PAZIENTE (campi separati) ----
+const CAMPI_PAZ = [['pazNome','g-paz-nome'],['pazCognome','g-paz-cognome'],['diagnosi','g-diagnosi']];
+function splitNome(full) {
+  const t = (full || '').trim().split(/\s+/);
+  return { nome: t[0] || '', cognome: t.slice(1).join(' ') };
+}
+function nomeCompletoPaziente() {
+  const n = document.getElementById('g-paz-nome').value.trim();
+  const c = document.getElementById('g-paz-cognome').value.trim();
+  return (n + ' ' + c).trim();
+}
+function datiPazienteForm() {
+  const d = {};
+  CAMPI_PAZ.forEach(([k, id]) => { d[k] = (document.getElementById(id).value || '').trim(); });
+  return d;
+}
+function setDatiPazienteForm(d) {
+  CAMPI_PAZ.forEach(([k, id]) => { document.getElementById(id).value = (d && d[k]) || ''; });
+}
+function cognomeDi(s) { return (s.pazCognome || splitNome(s.nome).cognome || s.nome || '').trim(); }
+function nomeDi(s) { return (s.pazNome || splitNome(s.nome).nome || '').trim(); }
+function ordinaPerCognome(arr) {
+  return arr.slice().sort((a, b) =>
+    cognomeDi(a).localeCompare(cognomeDi(b), 'it', { sensitivity: 'base' })
+    || nomeDi(a).localeCompare(nomeDi(b), 'it', { sensitivity: 'base' })
+    || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+}
+function schedePaz() { return schede.filter(s => !s.modello); }
+
+// ---- MODELLI DI SCHEDA (protocolli pre-impostati) ----
+function renderSelectModelli() {
+  const sel = document.getElementById('g-modello');
+  if (!sel) return;
+  const cur = sel.value;
+  const mods = schede.filter(s => s.modello && (s.ambito || 'palestra') === gAmbito)
+                     .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'it'));
+  sel.innerHTML = '<option value="">— scheda vuota —</option>'
+    + mods.map(m => '<option value="' + m.id + '">' + m.nome + '</option>').join('');
+  sel.value = mods.some(m => m.id === cur) ? cur : '';
+}
+
+function caricaModello(id) {
+  if (!id) return;
+  const m = schede.find(x => x.id === id && x.modello);
+  if (!m) return;
+  if (giorni.some(g => g.esercizi.length) && !confirm('La scheda in costruzione verrà sostituita dal modello. Continuare?')) {
+    document.getElementById('g-modello').value = '';
+    return;
+  }
+  const src = (Array.isArray(m.giorni) && m.giorni.length) ? m.giorni : [{ nome: '', esercizi: [] }];
+  giorni = src.map(g => ({ nome: g.nome || '', esercizi: (g.esercizi || []).map(e => ({ ...e })) }));
+  giornoAttivo = 0;
+  const btn = document.querySelector('.day-btn[data-n="' + giorni.length + '"]');
+  if (btn) setGiorni(giorni.length, btn); else { numGiorni = giorni.length; renderGiornoTabs(); renderGiorniContainer(); }
+  document.getElementById('g-note-generali').value = m.noteGen || '';
+  document.getElementById('g-obiettivi').value = m.obiettivi || '';
+  const dg = document.getElementById('g-diagnosi');
+  if (!dg.value.trim() && m.diagnosi) dg.value = m.diagnosi;
+  showToast('📑 Modello caricato: ' + m.nome);
+}
+
+function salvaComeModello() {
+  if (!giorni.some(g => g.esercizi.length)) { showToast('⚠️ Aggiungi almeno un esercizio', 3000); return; }
+  const diag = document.getElementById('g-diagnosi').value.trim();
+  let nome = prompt('Nome del modello (es. "Cuffia dei rotatori — fase 1")', diag || '');
+  if (!nome || !nome.trim()) return;
+  nome = nome.trim();
+  const esist = schede.find(x => x.modello && x.nome === nome && (x.ambito || 'palestra') === gAmbito);
+  if (esist && !confirm('Esiste già un modello con questo nome. Sovrascriverlo?')) return;
+  const snapshot = giorni.map(g => ({ nome: g.nome, esercizi: g.esercizi.map(e => ({ ...e })) }));
+  const now = new Date().toISOString();
+  const dati = {
+    nome, modello: true, ambito: gAmbito, giorni: snapshot, numGiorni, html: '',
+    noteGen: document.getElementById('g-note-generali').value.trim(),
+    obiettivi: document.getElementById('g-obiettivi').value.trim(),
+    diagnosi: diag, data: '', freq: ''
+  };
+  let m;
+  if (esist) { Object.assign(esist, dati, { updatedAt: now }); m = esist; }
+  else { m = { id: uid(), ...dati, createdAt: now }; schede.push(m); }
+  markSc(m.id);
+  saveAll();
+  renderSelectModelli();
+  document.getElementById('g-modello').value = m.id;
+  showToast('✅ Modello salvato: ' + nome);
+}
+
+function modelliHtml() {
+  const mods = schede.filter(s => s.modello).sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'it'));
+  if (!mods.length) return '';
+  return '<div class="section-title" style="margin:26px 0 10px;font-size:16px">📑 Modelli di scheda</div>'
+    + mods.map(m => {
+      const tot = (m.giorni || []).reduce((a, g) => a + g.esercizi.length, 0);
+      return '<div class="card"><div class="card-header"><div>'
+        + '<div class="card-title">' + m.nome + '</div>'
+        + '<div class="card-sub">' + tot + ' esercizi · ' + (m.numGiorni || 1) + ' giorn' + ((m.numGiorni || 1) > 1 ? 'i' : 'o') + '</div></div>'
+        + '<div class="btn-group">'
+        + '<button class="btn btn-primary btn-sm" onclick="usaModello(\'' + m.id + '\')">Usa</button>'
+        + '<button class="btn btn-danger btn-sm" onclick="delModello(\'' + m.id + '\')">🗑</button>'
+        + '</div></div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+        + (m.ambito === 'riabilitazione' ? '<span class="badge badge-honey">🩺 Riabilitazione</span>' : '<span class="badge badge-gray">🏋️ Palestra</span>')
+        + (m.diagnosi ? '<span class="badge badge-gray">' + m.diagnosi + '</span>' : '')
+        + '</div></div>';
+    }).join('');
+}
+
+function usaModello(id) {
+  const m = schede.find(x => x.id === id);
+  if (!m) return;
+  goTo('genera', document.querySelectorAll('.nav-tab')[2]);
+  if ((m.ambito || 'palestra') !== gAmbito) setAmbitoScheda(m.ambito || 'palestra');
+  renderSelectModelli();
+  document.getElementById('g-modello').value = id;
+  caricaModello(id);
+  window.scrollTo(0, 0);
+}
+
+function delModello(id) {
+  if (!confirm('Eliminare questo modello? Le schede già create dai pazienti non vengono toccate.')) return;
+  markDeleted('ps_del_schede', id);
+  delete pending.sc[id]; savePending();
+  schede = schede.filter(x => x.id !== id); saveAll(); renderSchede();
+}
+
 function resetScheda() {
   if (!confirm('Resettare tutta la scheda?')) return;
   giorni = Array.from({length: numGiorni}, () => ({ nome: '', esercizi: [] }));
-  document.getElementById('g-nome').value = '';
+  setDatiPazienteForm({});
+  document.getElementById('g-modello').value = '';
   document.getElementById('g-note-generali').value = '';
   document.getElementById('g-obiettivi').value = '';
   document.getElementById('g-giorno-nome').value = '';
@@ -1644,7 +1789,8 @@ const SOCIAL_FOOTER_HTML = '<div style="display:flex;align-items:center;gap:12px
   + '</div>';
 
 function buildSchedaHTML(inline) {
-  const nome         = document.getElementById('g-nome').value.trim() || 'Paziente';
+  const dp           = datiPazienteForm();
+  const nome         = nomeCompletoPaziente() || 'Paziente';
   const data         = document.getElementById('g-data').value;
   const noteGen      = document.getElementById('g-note-generali').value.trim();
   const obiettivi    = document.getElementById('g-obiettivi').value.trim();
@@ -1658,6 +1804,7 @@ function buildSchedaHTML(inline) {
     + '<div>'
     + '<h2>' + (gAmbito === 'riabilitazione' ? 'Programma di riabilitazione' : 'Scheda di allenamento') + '</h2>'
     + '<div class="meta"><strong>Paziente:</strong> ' + nome + ' &nbsp;|&nbsp; <strong>Data:</strong> ' + dataStr + ' &nbsp;|&nbsp; <strong>Frequenza:</strong> ' + freqLabel + '</div>'
+    + (dp.diagnosi ? '<div class="meta"><strong>Diagnosi:</strong> ' + dp.diagnosi + (dp.lato ? ' &nbsp;|&nbsp; <strong>Lato:</strong> ' + dp.lato : '') + '</div>' : '')
     + '</div>'
     + logoTag
     + '</div>'
@@ -1702,13 +1849,14 @@ function buildSchedaHTML(inline) {
     });
   }
 
-  out += legendaGlossarioHtml(gAmbito);
   out += `<div class="scheda-footer">
     <span>In caso di dolore, interrompere l'esercizio e contattare il fisioterapista.</span>
     ${SOCIAL_FOOTER_HTML}
-  </div></div>`;
+  </div>`;
+  out += legendaGlossarioHtml(gAmbito);
+  out += '</div>';
 
-  return { schedaHtml: out, meta: { nome, data: dataStr, freq: freqLabel, obiettivi, noteGen } };
+  return { schedaHtml: out, meta: { nome, ...dp, data: dataStr, freq: freqLabel, obiettivi, noteGen } };
 }
 
 function anteprimaScheda() {
@@ -1746,9 +1894,9 @@ const PRINT_CSS = `
   .note-generali-block { padding:12px 24px; background:#fffbeb; border-bottom:1px solid #f5c96a; }
   .note-generali-block .label { font-weight:700; font-size:14px; color:#004640; display:flex; align-items:center; margin-bottom:4px; }
   .note-generali-block .testo { font-size:12px; color:#5a6b68; line-height:1.5; white-space:pre-line; }
-  .legenda-block { padding:12px 24px 14px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
-  .legenda-block .label { font-weight:700; font-size:13px; color:#004640; margin-bottom:6px; }
-  .legenda-item { font-size:11px; color:#5a6b68; line-height:1.5; margin-bottom:4px; }
+  .legenda-block { padding:10px 24px 12px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
+  .legenda-block .label { font-weight:700; font-size:10px; color:#004640; margin-bottom:4px; }
+  .legenda-item { font-size:9px; color:#5a6b68; line-height:1.45; margin-bottom:3px; }
   .legenda-item strong { color:#004640; }
 `;
 
@@ -1914,8 +2062,8 @@ async function condividiSaved(id) {
 
 // ── SALVA SCHEDA ────────────────────────────────────────
 function salvaScheda() {
-  if (!document.getElementById('g-nome').value.trim()) {
-    showToast('⚠️ Inserisci il nome del paziente', 3000); return;
+  if (!document.getElementById('g-paz-nome').value.trim() || !document.getElementById('g-paz-cognome').value.trim()) {
+    showToast('⚠️ Inserisci nome e cognome del paziente', 3000); return;
   }
   if (!giorni.some(g => g.esercizi.length)) {
     showToast('⚠️ Aggiungi almeno un esercizio', 3000); return;
@@ -1934,13 +2082,15 @@ function salvaScheda() {
 
 // ---- SCHEDE ARCHIVIO ----
 function renderSchede() {
-  document.getElementById('count-schede').textContent = schede.length + ' schede salvate';
+  const lista = schedePaz();
+  const nMod = schede.length - lista.length;
+  document.getElementById('count-schede').textContent = lista.length + ' schede salvate' + (nMod ? ' · ' + nMod + ' modelli' : '');
   const el = document.getElementById('list-schede');
-  if (!schede.length) {
-    el.innerHTML = '<div class="empty"><div class="empty-icon">🗂</div><p>Nessuna scheda salvata</p></div>';
+  if (!lista.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">🗂</div><p>Nessuna scheda salvata</p></div>' + modelliHtml();
     return;
   }
-  el.innerHTML = schede.slice().reverse().map(s => {
+  el.innerHTML = ordinaPerCognome(lista).map(s => {
     // Conta esercizi totali (nuovo formato giorni[] o vecchio esercizi[])
     const totEserc = s.giorni
       ? s.giorni.reduce((acc, g) => acc + g.esercizi.length, 0)
@@ -1975,12 +2125,13 @@ function renderSchede() {
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
         ${s.ambito === 'riabilitazione' ? '<span class="badge badge-honey">🩺 Riabilitazione</span>' : ''}
+        ${s.diagnosi ? '<span class="badge badge-gray">🩺 '+s.diagnosi+'</span>' : ''}
         ${s.fase ? '<span class="badge badge-gray">'+s.fase+'</span>' : ''}
         ${s.freq ? '<span class="badge badge-pine">'+s.freq+'</span>' : ''}
         ${giorniInfo}
       </div>
     </div>`;
-  }).join('');
+  }).join('') + modelliHtml();
 }
 
 function viewScheda(id) {
@@ -2012,14 +2163,16 @@ function delScheda(id) {
 function nuovaSchedaPaziente(nomeEnc) {
   const nome = decodeURIComponent(nomeEnc);
   if (giorni.some(g => g.esercizi.length) && !confirm('C\'è una scheda in costruzione: verrà sostituita da una nuova scheda vuota. Continuare?')) return;
-  const sc = schede.filter(x => x.nome === nome);
+  const sc = schede.filter(x => x.nome === nome && !x.modello);
   const amb = (sc[sc.length - 1] || {}).ambito || 'palestra';
   giorni = [{ nome: '', esercizi: [] }];
   giornoAttivo = 0;
   setGiorni(1, document.querySelector('.day-btn[data-n="1"]'));
   gAmbito = amb === 'palestra' ? 'riabilitazione' : 'palestra';   // forza l'aggiornamento dei pulsanti
   setAmbitoScheda(amb);
-  document.getElementById('g-nome').value = nome;
+  const ultima = sc[sc.length - 1] || {};
+  const pn = (ultima.pazNome || ultima.pazCognome) ? { nome: ultima.pazNome || '', cognome: ultima.pazCognome || '' } : splitNome(nome);
+  setDatiPazienteForm({ ...ultima, pazNome: pn.nome, pazCognome: pn.cognome });
   document.getElementById('g-data').valueAsDate = new Date();
   document.getElementById('g-note-generali').value = '';
   document.getElementById('g-obiettivi').value = '';
@@ -2193,8 +2346,8 @@ async function condividiLinkAccesso() {
 function renderPazienti() {
   const el = document.getElementById('list-pazienti');
   const map = {};
-  schede.forEach(s => { if (!map[s.nome]) map[s.nome] = []; map[s.nome].push(s); });
-  const nomi = Object.keys(map);
+  schedePaz().forEach(s => { if (!map[s.nome]) map[s.nome] = []; map[s.nome].push(s); });
+  const nomi = Object.keys(map).sort((x, y) => cognomeDi(map[x][0]).localeCompare(cognomeDi(map[y][0]), 'it', { sensitivity: 'base' }) || nomeDi(map[x][0]).localeCompare(nomeDi(map[y][0]), 'it', { sensitivity: 'base' }));
   if (!nomi.length) {
     el.innerHTML = '<div class="empty"><div class="empty-icon">👤</div><p>Nessun paziente registrato</p></div>';
     return;
@@ -2270,6 +2423,7 @@ function apriModifica(id) {
 
   // Popola campi
   document.getElementById('mod-nome').value = s.nome || '';
+  document.getElementById('mod-diagnosi').value = s.diagnosi || '';
   document.getElementById('mod-data').valueAsDate = new Date();
   document.getElementById('mod-zona').value = s.zona || '';
   document.getElementById('mod-fase').value = s.fase || '';
@@ -2435,6 +2589,7 @@ function salvaModifica() {
 
   const nuovaData  = document.getElementById('mod-data').value;
   const nuovoNome  = document.getElementById('mod-nome').value.trim() || s.nome;
+  const nuovaDiagnosi = document.getElementById('mod-diagnosi').value.trim();
   const nuovaZona  = document.getElementById('mod-zona').value;
   const nuovaFase  = document.getElementById('mod-fase').value;
   const nuoveNote  = document.getElementById('mod-note-generali').value.trim();
@@ -2452,6 +2607,8 @@ function salvaModifica() {
     giorni: modGiorni,
     numGiorni: modGiorni.length,
     ambito: s.ambito || 'palestra',
+    diagnosi: nuovaDiagnosi,
+    lato: s.lato || '',
   });
 
   // Archivia versione precedente in s.versioni[]
@@ -2469,7 +2626,9 @@ function salvaModifica() {
   });
 
   // Aggiorna la scheda master con la nuova versione
+  if (nuovoNome !== s.nome) { const pn = splitNome(nuovoNome); s.pazNome = pn.nome; s.pazCognome = pn.cognome; }
   s.nome     = nuovoNome;
+  s.diagnosi = nuovaDiagnosi;
   s.data     = dataStr;
   s.zona     = nuovaZona;
   s.fase     = nuovaFase;
@@ -2487,7 +2646,7 @@ function salvaModifica() {
 }
 
 function buildVersioneHTML(cfg) {
-  const { nome, data, zona, fase, noteGen, giorni, numGiorni, ambito } = cfg;
+  const { nome, data, zona, fase, noteGen, giorni, numGiorni, ambito, diagnosi, lato } = cfg;
   const freqLabel = numGiorni === 1 ? '1 giorno / settimana'
                   : numGiorni === 2 ? '2 giorni / settimana'
                   : '3 giorni / settimana';
@@ -2498,6 +2657,7 @@ function buildVersioneHTML(cfg) {
     + '<div>'
     + '<h2>' + (ambito === 'riabilitazione' ? 'Programma di riabilitazione' : 'Scheda di allenamento') + '</h2>'
     + '<div class="meta"><strong>Paziente:</strong> ' + nome + ' &nbsp;|&nbsp; <strong>Data:</strong> ' + data + ' &nbsp;|&nbsp; <strong>Frequenza:</strong> ' + freqLabel + '</div>'
+    + (diagnosi ? '<div class="meta"><strong>Diagnosi:</strong> ' + diagnosi + (lato ? ' &nbsp;|&nbsp; <strong>Lato:</strong> ' + lato : '') + '</div>' : '')
     + (zona ? '<div class="meta"><strong>Zona target:</strong> ' + zona + (fase ? ' &nbsp;|&nbsp; <strong>Livello:</strong> ' + fase : '') + '</div>' : '')
     + '</div>'
     + '<img src="' + LOGO + '" style="height:36px;opacity:.9" alt="Physio Shoulder">'
@@ -2541,11 +2701,12 @@ function buildVersioneHTML(cfg) {
     });
   }
 
-  out += legendaGlossarioHtml(ambito);
   out += `<div class="scheda-footer">
     <span>In caso di dolore, interrompere l'esercizio e contattare il fisioterapista.</span>
     ${SOCIAL_FOOTER_HTML}
-  </div></div>`;
+  </div>`;
+  out += legendaGlossarioHtml(ambito);
+  out += '</div>';
   return out;
 }
 
