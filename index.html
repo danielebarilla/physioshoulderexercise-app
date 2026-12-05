@@ -2,7 +2,8 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <title>Physio Shoulder — Daniele Barillà</title>
 
 <!-- PWA -->
@@ -320,15 +321,43 @@
   .legenda-block .label { font-weight:700; font-size:10px; color:#004640; margin-bottom:4px; }
   .legenda-item { font-size:9px; color:#5a6b68; line-height:1.45; margin-bottom:3px; }
   .legenda-item strong { color:#004640; }
+
+  /* ---- SKIN A · clinico sobrio ---- */
+  body { font-family:Inter,system-ui,-apple-system,sans-serif; background:#f4f7f6; }
+  .card { border:1px solid #dce6e3; box-shadow:none; border-radius:10px; }
+  input:not([type=checkbox]):not([type=radio]), select { min-height:44px; border-radius:8px; border-color:#c5d4d0; }
+  .btn { border-radius:8px; min-height:44px; }
+  .btn-sm { min-height:40px; }
+  .seg { display:flex; margin-bottom:12px; }
+  .seg .btn { flex:1; justify-content:center; min-height:44px; font-size:14px; padding:0 12px; border-radius:0; }
+  .seg .btn:first-child { border-radius:8px 0 0 8px; }
+  .seg .btn:last-child { border-radius:0 8px 8px 0; margin-left:-1.5px; }
+  .seg .btn-secondary { background:#fff; color:var(--pine); border-color:var(--pine); }
+  .app-top { display:none; }
+  @media (max-width:768px) {
+    .app-top { display:block; background:var(--pine); color:#fff; padding:16px 20px 14px; }
+    .app-brand { font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#e6b35f; font-weight:600; }
+    .app-top h1 { margin:4px 0 0; font-size:22px; font-weight:600; }
+    nav { position:fixed; top:auto; bottom:0; left:0; right:0; background:#fff; border-top:1px solid #dce6e3; box-shadow:none; padding:0 0 env(safe-area-inset-bottom); overflow:visible; }
+    .nav-logo { display:none; }
+    .nav-tab { flex:1; text-align:center; padding:14px 2px; border-bottom:none; color:#4a6560; font-size:12px; font-weight:600; }
+    .nav-tab:hover { background:none; color:var(--pine); }
+    .nav-tab.active { color:var(--pine); border-bottom:none; box-shadow:inset 0 3px 0 var(--honey); }
+    .sync-indicator { background:none; margin:0 6px 0 0; }
+    .page { padding-bottom:96px; }
+    .section-header .section-title { display:none; }
+    #toast { bottom:84px !important; }
+  }
 </style>
 </head>
 <body>
 
+<header class="app-top"><div class="app-brand">Physio Shoulder</div><h1 id="app-title">Database esercizi</h1></header>
 <nav>
   <div class="nav-logo"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAH4AAAAoCAYAAAA49E5iAAAQJ0lEQVR42u1ca7RV1XX+5jrncgGxl/C8IsMqMbQqaquRUWjBgealtkbBtzaVBDVGMWmiMYkhEpuW2BSpqGkSUYptUkOFxGoir4pDMEbyUKMGJSgVARWuvK7ivfecvb/+ON/CxXLvfQ5Xhl4yssfYY5+zz1pzPeZcc835zbkOUOciacHnoSSvJPkAyddIztD7Mv5w/f5cnukkjeQXSe5k7dpF8kmSV+j30h9m6/eI6SRLJHuRXCiG/5LkWSQHFtQrF9wuo43yXvSnrM9ub+tFmsvpXUl3OS7TSDtB3UI6+xvjS3p+R0yfkTGh1g26bh/20XV3XN39PRi7e6d03svL8jptZgnJsQAeAfBfZnaBBusAJGbGjHq9AXwSwBAApaidNgCLzWw1SWdmKclWAGcDmGNmb+ZNspmR5DAAZ5nZ7Eqlcka5XG4xs3meVo5QEMBgAFMA3AFgs2iNAjAZwLEAegF4GcByAP9pZq8H/TsGwGgzmxPS9e2RHJem6STn3BEA+gB4VfP1fTPbkte3/WG130+yk2SrV/11bIFB0g6PkpxPckGSJAtILiD5c5JvkpwVlB+r8q2xIZnRl/Eq24fkOJKsVCqn5K2uYFtYQfJxCSWq1eo02Sg/JvkFklNJzib5HMlXSZ5Lskl1ryK5I9YwMnKXkNxM8r9JXkvyMyS/mSTJKhm+n9uv7J+AKQNIVkguiBjg97NSTp0dJI/KoT2GZEJyWvB9B8khDTB+DMntJIfq+zSS7SQP1F5sGXWuIFklOUjfJ0l4Tsrp39UkXyI5WN8vJfl8sN87LYINJO/zdDPonCbhmrXfMD+YtAmapE/UM8Iixr+u1Vkm2RwYPL1U5jKSHZrED2qCGmH8WNEeGKy8J0jeE61wp/4epv6fE9BaSfIufQ77Vg7K9A/avIzki9Fqf4zk0iJjVu9Hqf2zeyLzXcG+f6Sez2g/J8kmkjeSXEzykwUGVmJmVQBVM6v6zyRdR0fHUu2rhwDoyLMzCg2T2v5rACYCmETyLDOratKd+rsAwEIzm+9VN4CBADYE40x9/7zBZmbbs/qkNs8AcAKAc/3W5+uHN8leZvY0gH8AcIv6lfZ0xvvrID23eOHWswSguZuGpPXu3dsyJrakySllrJ7dv0V1ymb2AoArAPzAu5ia+C8BOBzAxdFKexTAZJL9zKzDC5DoWyBQedeVAO4xs60ASmaW5JSrakHcKuPyr2RUlnqyqveq6hapqiH1XKcMVT8uwAD2sAmq1erVKmMkTyD5RiM+OcmjVHZg7GOTfMirX5JHqt8fCWwS030wyXUyyj5H8pAMvz3EC0JVXyLZRnJyI/hDMCerSX6jpyGcRR1Js1y+UGpzJN4A7NBvSVR3IoBvAZiqFeAA9AawiKRX+8ygl8hFrIbkAKSicS6A9SQvBXAZgLlmtoRkWduMdws3kjwBwPQ0TW9wzs0kuQbA/XLlnsywNfzn9wE4EMCL6jvraVOSKYD1AEb0tAVexPhteh4Q7XVJHXVeATCPZJvUcwqgCcAwAEMBXGtmt3pbQAx8FkC7tp48xh8a2B3hvlsys1dJnq99/WkAl0tAk6Asxfw2AFeSvAbAiQBOAzAJwNUkfwLgEgCvFNg+6V5sbQDQ2c2t8T1jvN/bBwB4oUEjjGLeSgBrRN9P1CYAy82sLViJTgbeVfWADpJHADg9w+hKxNCFJDcBuNXMOtUGo7LUanYCjBbpnkpyAoC5AnJGA9gZaaDtAN4E0Coa9eYjVXsHAfj5/sB4P9C1eh5O8ld7YX07AN8xs2cK3MU0WhmtJDfnqHq/cgcVWPmeoVUASZ6B5lHAoIwLrPvlJI8DsBnA3wG4JTQozawin36cmd1dpOlFmwKNjgAws6cx3hUw/ik9T8qCZ+tcAzP8+JImPmurqMbuX+gG6pnUcfHoPYe8/gZ2BcyMZpaonVQu2FYAKwCMyWnmPwCc5+HgAg+gbGZMkmSS1PwDwdbWMxmvSXBmtilN018DOJNkswypRld9ksHIpBsCtK89lhY/PgmiR+NKgcD3B7A1ZxV/T3N2gwS4HNFxJJukHfqUSqXbANxoZjtki7Anr/jd751zN0vFTtEe3NQI0zPUdZFNkOzDsm9rO3CrhgBYTfIyM0sliGnwuULyQwD+DMBdAT3fpjOzXTIEryM51cwqEZ1UdAYpWPMcgOnSED0/WBP4vc0kn5H/fIR+a8qKq+s5UD70iUUwZQB/jlH5oQ1AtuNUdlBB2W1Bckg58s/LJC9X0OkRkheTPJrkyK6urvEkZyqOcH1QbyrJrRl9OZXk1iRJVojOsSRHkjyR5Dfl7/+U5AHdDV/3BMz+eE3WJpJjIuFwEeP7kfxhICSuDrjxAUXxWgqY6dv4U9E+sKDsHSFwk9P2CJK3kfytgi2bBOosI3lqBGJ9lOScnHkZRHKGMpE2kHw5SZL/U9RuYjzW/eqKJLyNZGeSJP9C8nDsh1csDCT/SAwsx4K2l3QOJDk4omP7eyZOs57f5Z7XL0ieF0+Et94bGXxRjL87ZQNDywpcOpeTZlXKYKgVaa1G6fTEqyjU6hSI6BTMORnAgxXghibgIoEph2TAuqngSoagjJ+MLHcu8K8bEoCc7B9PP43GsEfGkH5Pgzqm35McF5EBYMOgbReANJaHbKoPVoDuMQ8NrVP3bWhqA22lbwPKguTKODHxIzKadvq92++DQbgzcz/LCmbsaxWYRU8GqBWp5x5oTLt3qS23e8UHuWFJUOA4AF8AcIHg279WvlyTJKeatRI14X8r9OtoAL2Eyv0MwA/MbElQZyyAaQD+zcz+x+f6xQwTLHuB6H7ZzJ4IgBi/ek9DTRONQS2g0klyNYB7UAvAbPOoYRAinQegw8ymZGmToO1xAL4C4DYzu1+u4VwAq8zs61m5dUHdSwGcIQ3RFLimWwWSLTazVdIsvo7P+fs6avH/rLB0eE02s/UyRIelQC/31so3ALsAPAHgR2b2K5IutJqbleUyjeSvg738LpIHZ+zlFu3lTlb9T1VvK8mfKLftNwG9e0keqnrn6901sQsWahY9Z6jsx/yq1nMYyUUB/Z8pD24RyS16t1GCEdIry03dUqCxfNmLROfzgWdAksvztElQ19tGbYEXsUltkzUf8n9JHhvaKfq8QkVe0Rg26blRtPznw1U+HG9YfnswP18KO3kiybXBjxtJ3qRs1LqqMrD+/1n1v02yb1RmpISIAkqgHP0qyasaYPzXVPbkYIIGknxaNGcrILKHYVqtVj8RTPIpkWG2keTvGmD8OWrbYwSH6vt9DTB+psqOjlzZPsIRZqpvb/hcwECoF6nu0EZUOMkXSa7LMtBJfljCQpKng+QfKyt0l7JFP5gBflidgARI9kqS5BWSm9esWdMcrKpSZDP8efDZJz9+tgHGTw+FRu++r3dfifobJ4OOVvLH5vb29iGBHfAKyRcaYPy5aufKgPFUGLce42ep7Og8d5Hkh5SBvEXJIn7FL6kHcEXj3uATR7J4VKlUPkYyJfmgA/BZ1EKvp5vZjWb2S5+/5veaBi3uXs65PgC6Ro4c2Rlb+16AzOzx2CgE4I0bF+Heu98FtFxgg1ygffafov4mPlxLsll76HQAg/v16/fpIOr3bl5+a3QBMuoUHFqWAH8vePy6jBC1V/9xXMDlCJ0L6JvaLpXL5ZWo5T0c5YQ9rzWzZVEUrdrIYQAf8TKz11FLgjiY5DdI9g2wbB85iwMi/qqIYV0R7r37HWoJHmF8YZLo3OolOu6v2q2QdDt37pwrI+ciTWL13bbevXuoyKB3dyskS88CdwLYqP71j8baqbmoZsxPXhZUeLtA2EsAqk55Z2t9DLmbUTSf/zYNtYyT6wA8TfJbcgcH+FUoZsUqa5AOKQwneVB0D9eBiwFR2Hi06KxSf9OcyU4BsKWl5TVZth8A0Bokgrynl5/rUWZdAJahlt51ZKQxB5NsUU5j/+huibYABoGjJBCYBMCFqGVUrSib+cVie6SR7Q2oErh2D5Icn6bpV51zfwPgat07SC4GcKeZLQ466vf06br3JqI4VMx+LRKIPMFMAbyk7wNQywjqKZffBtZpHAcHYBgArC6o2wZghJm1i3/NJEd4IE13iwC3rwFo7+rq+sdyPUmsB5FqL50A4BQAN2k/PV0uxngAHwVwEoBzAJxD8g4Alwsz8AN7EMBjeCtHL2Z0glp+3Njg9+7Ett07qPtuXKWof36BfBvZOYkG4HUAXdq+OgC8H8DzWcTTNH3KOXdFc3PzU+U8SFTqdZeZ7SySVD3PAvAZAD8WWFMys7WopW/dqT3r4wBmAPiUJHhmUP9uM7u9jpBdK8b7gW8CcAyAISRfQ3ba1u4xa0wjVKYtmOBGhIAZ0PQ+BdTUvz9RG+uj9j5vZp0NBI7KAHYAuF59LgH4oozGM51zD3iAyBWsiqMA/GUdH56B2q3irTy9JDyDbmbbzWwegPMAVNM0vTBSZf1UtnfGkaTesh8OiPq3Us/x0k6uCO+Wj380gGdQy6sDagmV/f3xrgJ39QCNdde+1hhBGlc/ACdLKH8bzc9gfwwtY35CNLAJwDYzu9nMZpvZLACflkBMFNN7mVlaZNz0BXBmHUn3738n4scHmTr0RoV3W1DLSnnDOdfqBSRYkfVy7tJoMhbo89Tly5eXUUsNK2UwrWxmaQpMRe3o1r8H29izgnff792leBGo7DiNdU2sAQJ3KbyzgiVxWRcc+UoBXIPaEa858pDCdpI6d7gQnTCKslzZezVXk0lONLMukiXIoV/k88V0l0h+XJBfU3AaJvYh/W/HCGhY19HRcWQcfAgAiVE6gbtS389+hwDObL371yw/Nvh+qrJrXlAM3iONF6v+3Iw+h8ki7QJH+urdcNW7r4EV7QGc4wrKTFGZ52W5lyIAZ0CDyN0GoXcWhsgFa28j+bLoO4jw/RmExoaIUwMNf0rw4laS1+iPDMLfj1O2CkleGDC+Ucj2+giyLSu16WGSTJLkR/ojg7Buq2IPFHL3F0FdI9k3iCPM8uf0AWD+/PklkieLGSR5cUB3uPqyVAkYQ/X095AgRewmlT1FSR+tKnOoFtcDov8SyaNzINtRqhu349vyi3K9hNviHAaSl6idOX4QPuS6WOlHyyRpjwdSuETvl+bcy3RefFeA97+hY8yPBJNHgTsWQaHvJEjTj+TtAf3n9ccMv9GkkeQqkseHkGnwPEzlqfJP6k8c1r8VQ+GXo74cxvwr1fOxnASW+EpIzvELJdKQD7Oxy6e6tQt+twhO98xfpvJTyrIAvwrgw9GcV1E7PTIMwGGN+KIyljq07zTLQExQO4nzPe2vjwbHm54D8F0Av4j2b0SJHUAt3/198nWB2olU0354Ccnb0zS9yDk3AbXjVm8CuBfADx966KGFEyZMqIZhX38y1szWKTn0fNT+lmUUauf0NgNYCGCeYGYX7Kc7ANwsW8ZlJKKUktqYAWCp3iWyg7wh2p4kyZNdXV0P9+3b98UwPB5sU3cLDWWG/RECYf642y3I/psa//1yQfTD/x8jGi5D1QesKAAAAABJRU5ErkJggg==" alt="Physio Shoulder"></div>
   <button class="nav-tab active" onclick="goTo('esercizi',this)">📋 Esercizi</button>
+  <button class="nav-tab" onclick="goTo('genera',this)">✨ Crea</button>
   <button class="nav-tab" onclick="goTo('schede',this)">🗂 Schede</button>
-  <button class="nav-tab" onclick="goTo('genera',this)">✨ Genera scheda</button>
   <button class="nav-tab" onclick="goTo('pazienti',this)">👤 Pazienti</button>
   <div id="sync-indicator" class="sync-indicator sync-init" onclick="manualSync()" title="Stato sincronizzazione — tocca per forzare il sync">
     <span class="sync-dot"></span><span class="sync-label">Avvio…</span>
@@ -344,7 +373,7 @@
     </div>
     <button class="btn btn-primary" id="btn-nuovo-eserc">+ Nuovo esercizio</button>
   </div>
-  <div style="display:flex;gap:8px;margin-bottom:12px">
+  <div class="seg">
     <button id="amb-palestra" class="btn btn-primary btn-sm" onclick="setAmbitoEs('palestra')">🏋️ Palestra</button>
     <button id="amb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoEs('riabilitazione')">🩺 Riabilitazione</button>
   </div>
@@ -441,7 +470,7 @@
       <!-- DATI PAZIENTE -->
       <div class="card">
         <div class="card-title" style="margin-bottom:14px">Dati paziente</div>
-        <div style="display:flex;gap:8px;margin-bottom:12px">
+        <div class="seg">
           <button id="gamb-palestra" class="btn btn-primary btn-sm" onclick="setAmbitoScheda('palestra')">🏋️ Palestra</button>
           <button id="gamb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoScheda('riabilitazione')">🩺 Riabilitazione</button>
         </div>
@@ -1256,6 +1285,8 @@ function goTo(page, btn) {
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
   btn.classList.add('active');
+  const _t = document.getElementById('app-title');
+  if (_t) _t.textContent = { esercizi:'Database esercizi', schede:'Schede salvate', genera:'Crea scheda', pazienti:'Pazienti' }[page] || '';
   if(page==='esercizi') renderEsercizi();
   if(page==='schede') renderSchede();
   if(page==='genera') { renderSelectModelli(); renderPicker(); renderGiornoTabs(); renderGiorniContainer(); }
