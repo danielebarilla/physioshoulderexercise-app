@@ -537,9 +537,10 @@
       <div class="btn-group no-print" style="margin-top:4px;flex-wrap:wrap">
         <button class="btn btn-honey" onclick="salvaScheda()">💾 Salva scheda</button>
         <button class="btn btn-secondary" onclick="salvaComeModello()">📑 Salva come modello</button>
+      </div>
+      <div class="btn-group no-print" style="margin-top:22px;padding-top:16px;border-top:1px solid var(--gray300);flex-wrap:wrap">
         <button class="btn btn-primary" onclick="anteprimaScheda()">👁 Anteprima</button>
         <button class="btn btn-secondary" onclick="stampaScheda()">🖨 Stampa / PDF</button>
-        <button class="btn btn-secondary" onclick="condividiDaEditor()">📤 Condividi HTML</button>
         <button class="btn btn-danger btn-sm" onclick="resetScheda()">↺ Reset</button>
       </div>
     </div>
@@ -656,7 +657,6 @@
     <hr>
     <div class="btn-group no-print">
       <button class="btn btn-primary" onclick="stampaScheda()">🖨 Stampa / Salva PDF</button>
-      <button class="btn btn-honey" onclick="condividiScheda()">📤 Condividi HTML</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-preview')">Chiudi</button>
     </div>
   </div>
@@ -1251,8 +1251,32 @@ function resetFiltri() {
   renderEsercizi();
 }
 
+let selEs = new Set();      // esercizi selezionati per lo spostamento
+let esFiltrati = [];        // id degli esercizi visibili con i filtri attuali
+function toggleSelEs(id, on) { if (on) selEs.add(id); else selEs.delete(id); renderEsercizi(); }
+function selTuttiEs(on) { esFiltrati.forEach(id => { if (on) selEs.add(id); else selEs.delete(id); }); renderEsercizi(); }
+function spostaEsercizi(ids) {
+  const dest = ambitoEs === 'palestra' ? 'riabilitazione' : 'palestra';
+  const lab  = dest === 'riabilitazione' ? 'Riabilitazione' : 'Palestra';
+  let lista = esercizi.filter(e => ids.includes(e.id) && (e.ambito || 'palestra') !== dest);
+  if (!lista.length) return;
+  const norm = n => (n || '').trim().toLowerCase();
+  const nomiDest = new Set(esercizi.filter(e => (e.ambito || 'palestra') === dest).map(e => norm(e.nome)));
+  const doppi = lista.filter(e => nomiDest.has(norm(e.nome)));
+  if (doppi.length) {
+    const ok = confirm('In ' + lab + ' esiste già un esercizio con lo stesso nome:\n• ' + doppi.map(e => e.nome).join('\n• ')
+      + '\n\nSpostarli comunque (si creerebbero dei doppioni)?\nAnnulla = sposto solo gli altri.');
+    if (!ok) lista = lista.filter(e => !doppi.includes(e));
+  }
+  if (!lista.length) { showToast('Nessun esercizio spostato', 2500); return; }
+  lista.forEach(e => { e.ambito = dest; markEs(e.id, ['ambito']); });
+  selEs.clear();
+  saveAll(); renderEsercizi();
+  showToast('✅ Spostati in ' + lab + ': ' + lista.length, 3000);
+}
+
 function setAmbitoEs(a) {
-  ambitoEs = a;
+  ambitoEs = a; selEs.clear();
   ['palestra','riabilitazione'].forEach(k => {
     const b = document.getElementById('amb-' + k);
     if (b) { b.classList.toggle('btn-primary', k === a); b.classList.toggle('btn-secondary', k !== a); }
@@ -1274,10 +1298,14 @@ function renderEsercizi() {
   });
   const nAmb = esercizi.filter(e => (e.ambito || 'palestra') === ambitoEs).length;
   document.getElementById('count-esercizi').textContent = nAmb + (ambitoEs === 'riabilitazione' ? ' esercizi di riabilitazione' : ' esercizi di palestra');
+  esFiltrati = f.map(e => e.id);
   const el = document.getElementById('list-esercizi');
   if(!f.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🔍</div><p>Nessun esercizio trovato</p></div>'; return; }
-  el.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th>Rec.</th><th>Livello</th><th>Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
+  const nSel = f.filter(e => selEs.has(e.id)).length;
+  const barra = nSel ? '<div class="btn-group" style="margin-bottom:10px"><button class="btn btn-honey btn-sm" onclick="spostaEsercizi([...selEs])">⇄ Sposta ' + nSel + ' in ' + (ambitoEs === 'palestra' ? 'Riabilitazione' : 'Palestra') + '</button><button class="btn btn-secondary btn-sm" onclick="selEs.clear();renderEsercizi()">Deseleziona</button></div>' : '';
+  el.innerHTML = barra + '<div class="table-wrap"><table><thead><tr><th style="width:28px"><input type="checkbox" onchange="selTuttiEs(this.checked)" ' + (f.length && f.every(e => selEs.has(e.id)) ? 'checked' : '') + '></th><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th>Rec.</th><th>Livello</th><th>Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
     f.map(e=>`<tr>
+      <td><input type="checkbox" ${selEs.has(e.id) ? 'checked' : ''} onchange="toggleSelEs('${e.id}', this.checked)"></td>
       <td><strong>${e.nome}</strong></td>
       <td style="font-size:12px;cursor:pointer" onclick="setFilterMat('${e.mat||''}'" title="Filtra per questa attrezzatura">${e.mat||'—'}</td>
       <td><span class="badge badge-pine">${e.zona||'—'}</span></td>
@@ -1286,7 +1314,7 @@ function renderEsercizi() {
       <td>${e.fase?'<span class="badge badge-gray">'+e.fase+'</span>':'—'}</td>
       <td>${e.pct?'<span class="badge badge-honey">'+e.pct+'</span>':'—'}</td>
       <td>${e.link?'<a href="'+e.link+'" target="_blank" class="link-badge">▶ Video</a>':'—'}</td>
-      <td><div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="editEsercizio('${e.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="delEsercizio('${e.id}')">🗑</button></div></td>
+      <td><div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="spostaEsercizi(['${e.id}'])" title="Sposta in ${ambitoEs === 'palestra' ? 'Riabilitazione' : 'Palestra'}">⇄</button><button class="btn btn-secondary btn-sm" onclick="editEsercizio('${e.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="delEsercizio('${e.id}')">🗑</button></div></td>
     </tr>`).join('')+'</tbody></table></div>';
 }
 
@@ -1977,92 +2005,6 @@ async function stampaScheda() {
   }
 }
 
-// ── CONDIVISIONE HTML (file .html autonomo, con link video cliccabili) ──
-//    Mobile: apre il foglio di condivisione (WhatsApp, Mail, AirDrop...).
-//    Desktop / browser senza supporto: scarica il file .html. ──
-function costruisciDocumentoHtml(contenutoHtml, titolo) {
-  return '<!DOCTYPE html><html lang="it"><head><meta charset="UTF-8">'
-    + '<meta name="viewport" content="width=device-width, initial-scale=1">'
-    + '<title>' + (titolo || 'Scheda Physio Shoulder') + '</title>'
-    + '<style>' + PRINT_CSS
-    + '@media (max-width:640px){ body{margin:12px auto; padding:0 8px;} .esercizio-row{grid-template-columns:1fr; padding:12px 16px;} .esercizio-params{margin-left:32px;} }'
-    + '</style></head><body>' + contenutoHtml + '</body></html>';
-}
-
-async function condividiHtml(contenutoHtml, titolo) {
-  const doc = costruisciDocumentoHtml(contenutoHtml, titolo);
-  const slug = (titolo || 'scheda').toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'scheda';
-  const fileName = slug + '.html';
-  const blob = new Blob([doc], { type: 'text/html' });
-
-  // 1) Foglio di condivisione nativo (iOS / Android)
-  try {
-    const file = new File([blob], fileName, { type: 'text/html' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: titolo || 'Scheda Physio Shoulder' });
-      return;
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return; // l'utente ha annullato
-    console.warn('Condivisione nativa non riuscita, uso il download:', e);
-  }
-
-  // 2) Fallback. iPhone/iPad senza supporto alla condivisione di file: apre la scheda in una nuova
-  //    scheda di Safari (da lì si usa il tasto Condividi). Altrove: download del file .html.
-  const url = URL.createObjectURL(blob);
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (isIOS) {
-    const w = window.open(url, '_blank');
-    if (w) { showToast('📤 Scheda aperta: usa il tasto Condividi di Safari', 4000); return; }
-  }
-  const a = document.createElement('a');
-  a.href = url; a.download = fileName;
-  document.body.appendChild(a); a.click();
-  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
-  showToast('📤 File HTML scaricato', 2500);
-}
-
-async function condividiScheda() {
-  const contenuto = document.getElementById('preview-content').innerHTML;
-  if (!contenuto || !contenuto.trim()) {
-    showToast('⚠️ Aggiungi almeno un esercizio', 3000);
-    return;
-  }
-  const tmp = document.createElement('div');
-  tmp.innerHTML = contenuto;
-  const meta = tmp.querySelector('.scheda-header .meta');
-  const mNome = meta ? meta.textContent.match(/Paziente:\s*(.*?)\s*\|/) : null;
-  const titolo = mNome && mNome[1] ? 'Scheda ' + mNome[1] : 'Scheda Physio Shoulder';
-  try {
-    await condividiHtml(contenuto, titolo);
-  } catch (e) {
-    console.error('Errore condivisione HTML:', e);
-    showToast('⚠️ Errore condivisione HTML', 3000);
-  }
-}
-
-function condividiDaEditor() {
-  if (!giorni.some(g => g.esercizi.length)) {
-    showToast('⚠️ Aggiungi almeno un esercizio', 3000);
-    return;
-  }
-  const ris = buildSchedaHTML(true);
-  document.getElementById('preview-content').innerHTML = ris.schedaHtml;
-  condividiScheda();
-}
-
-async function condividiSaved(id) {
-  const sc = schede.find(x => x.id === id);
-  if (!sc) return;
-  try {
-    await condividiHtml(sc.html, 'Scheda ' + sc.nome);
-  } catch (e) {
-    console.error('Errore condivisione HTML:', e);
-    showToast('⚠️ Errore condivisione HTML', 3000);
-  }
-}
 
 // ── SALVA SCHEDA ────────────────────────────────────────
 function salvaScheda() {
@@ -2123,7 +2065,6 @@ function renderSchede() {
           <button class="btn btn-secondary btn-sm" onclick="viewScheda('${s.id}')">👁 Anteprima</button>
           <button class="btn btn-primary btn-sm" onclick="apriModifica('${s.id}')">✏️ Modifica</button>
           <button class="btn btn-secondary btn-sm" onclick="printSaved('${s.id}')">🖨</button>
-          <button class="btn btn-secondary btn-sm" onclick="condividiSaved('${s.id}')" title="Condividi HTML">📤</button>
           <button class="btn btn-danger btn-sm" onclick="delScheda('${s.id}')">🗑</button>
         </div>
       </div>
@@ -2145,14 +2086,10 @@ function viewScheda(id) {
 }
 
 async function printSaved(id) {
-  const s = schede.find(x => x.id === id);
-  if (!s) return;
-  try {
-    await apriStampaPdf(s.html, 'Scheda ' + s.nome);
-  } catch (e) {
-    console.error('Errore apertura stampa:', e);
-    showToast('⚠️ Errore apertura stampa', 3000);
-  }
+  const sc = schede.find(x => x.id === id);
+  if (!sc) return;
+  document.getElementById('preview-content').innerHTML = sc.html || '';
+  await stampaScheda();
 }
 
 function delScheda(id) {
