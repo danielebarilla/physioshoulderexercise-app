@@ -142,6 +142,10 @@
   .badge-red { background:#fee2e2; color:#991b1b; }
 
   /* ---- TABLE ---- */
+  .tbl-es th:first-child, .tbl-es td:first-child { position:sticky; left:0; z-index:2; width:40px; min-width:40px; max-width:40px; padding-left:12px; padding-right:6px; }
+  .tbl-es th:nth-child(2), .tbl-es td:nth-child(2) { position:sticky; left:40px; z-index:2; min-width:120px; max-width:170px; box-shadow:2px 0 4px rgba(0,0,0,.10); }
+  .tbl-es th:first-child, .tbl-es th:nth-child(2) { z-index:3; }
+  .bulk-bar { position:sticky; top:0; z-index:6; display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; padding:10px 12px; background:#fef6e4; border:1px solid var(--honey); border-radius:var(--radius); }
   .table-wrap { overflow-x:auto; border-radius:var(--radius); border:1px solid var(--alaba); background:#ffffff; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th { text-align:left; padding:10px 14px; background:var(--pine); color:var(--honey); font-size:11px; text-transform:uppercase; letter-spacing:.06em; font-weight:600; white-space:nowrap; }
@@ -230,10 +234,7 @@
   @media (max-width: 768px) {
 
     /* Tabella esercizi: nascondi colonne meno importanti */
-    table th:nth-child(5),
-    table td:nth-child(5),
-    table th:nth-child(7),
-    table td:nth-child(7) { display:none; }
+    .hide-sm { display:none; }
 
     /* Form grid: 1 colonna su mobile */
     .form-grid { grid-template-columns:1fr !important; }
@@ -557,6 +558,31 @@
   <div id="list-pazienti"></div>
 </div>
 
+<!-- MODAL: MODIFICA MULTIPLA ESERCIZI -->
+<div class="modal-bg" id="modal-bulk-es">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="be-title">Modifica esercizi</div>
+      <button class="modal-close" onclick="closeModal('modal-bulk-es')">✕</button>
+    </div>
+    <div style="font-size:12px;color:var(--gray600);margin-bottom:12px">Compila solo i campi da cambiare: quelli lasciati su «non modificare» o vuoti restano invariati.</div>
+    <div class="form-grid">
+      <div class="field"><label>Zona anatomica</label><select id="be-zona"></select></div>
+      <div class="field"><label>Livello</label><select id="be-fase"></select></div>
+      <div class="field"><label>Materiale</label><select id="be-mat"></select></div>
+      <div class="field"><label>Intensità</label><input id="be-pct" placeholder="Es. 60%  /  BW"></div>
+      <div class="field"><label>Serie</label><input id="be-serie" type="number" min="1" max="10"></div>
+      <div class="field"><label>Ripetizioni / tempo</label><input id="be-rip"></div>
+      <div class="field"><label>Recupero</label><input id="be-rec"></div>
+    </div>
+    <hr>
+    <div class="btn-group">
+      <button class="btn btn-honey" onclick="applicaModificaMultipla()">💾 Applica</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-bulk-es')">Annulla</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: NUOVO/MODIFICA ESERCIZIO -->
 <div class="modal-bg" id="modal-esercizio">
   <div class="modal">
@@ -657,6 +683,7 @@
     <hr>
     <div class="btn-group no-print">
       <button class="btn btn-primary" onclick="stampaScheda()">🖨 Stampa / Salva PDF</button>
+      <button class="btn btn-honey" id="btn-prev-modifica" style="display:none">✏️ Modifica</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-preview')">Chiudi</button>
     </div>
   </div>
@@ -1301,20 +1328,25 @@ function renderEsercizi() {
   esFiltrati = f.map(e => e.id);
   const el = document.getElementById('list-esercizi');
   if(!f.length) { el.innerHTML='<div class="empty"><div class="empty-icon">🔍</div><p>Nessun esercizio trovato</p></div>'; return; }
-  const nSel = f.filter(e => selEs.has(e.id)).length;
-  const barra = nSel ? '<div class="btn-group" style="margin-bottom:10px"><button class="btn btn-honey btn-sm" onclick="spostaEsercizi([...selEs])">⇄ Sposta ' + nSel + ' in ' + (ambitoEs === 'palestra' ? 'Riabilitazione' : 'Palestra') + '</button><button class="btn btn-secondary btn-sm" onclick="selEs.clear();renderEsercizi()">Deseleziona</button></div>' : '';
-  el.innerHTML = barra + '<div class="table-wrap"><table><thead><tr><th style="width:28px"><input type="checkbox" onchange="selTuttiEs(this.checked)" ' + (f.length && f.every(e => selEs.has(e.id)) ? 'checked' : '') + '></th><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th>Rec.</th><th>Livello</th><th>Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
+  const nSel = selEs.size;
+  const dest = ambitoEs === 'palestra' ? 'Riabilitazione' : 'Palestra';
+  const barra = nSel ? '<div class="bulk-bar"><strong style="font-size:13px">' + nSel + ' selezionat' + (nSel > 1 ? 'i' : 'o') + '</strong>'
+    + '<button class="btn btn-honey btn-sm" onclick="spostaEsercizi([...selEs])">⇄ Sposta in ' + dest + '</button>'
+    + '<button class="btn btn-primary btn-sm" onclick="apriModificaMultipla()">✏️ Modifica campi</button>'
+    + '<button class="btn btn-danger btn-sm" onclick="eliminaSelezionati()">🗑 Elimina</button>'
+    + '<button class="btn btn-secondary btn-sm" onclick="selEs.clear();renderEsercizi()">Deseleziona</button></div>' : '';
+  el.innerHTML = barra + '<div class="table-wrap"><table class="tbl-es"><thead><tr><th><input type="checkbox" onchange="selTuttiEs(this.checked)" ' + (f.length && f.every(e => selEs.has(e.id)) ? 'checked' : '') + '></th><th>Nome</th><th>Materiale</th><th>Zona</th><th>Serie × Rip.</th><th class="hide-sm">Rec.</th><th>Livello</th><th class="hide-sm">Intensità</th><th>Video</th><th style="width:80px"></th></tr></thead><tbody>'+
     f.map(e=>`<tr>
       <td><input type="checkbox" ${selEs.has(e.id) ? 'checked' : ''} onchange="toggleSelEs('${e.id}', this.checked)"></td>
       <td><strong>${e.nome}</strong></td>
-      <td style="font-size:12px;cursor:pointer" onclick="setFilterMat('${e.mat||''}'" title="Filtra per questa attrezzatura">${e.mat||'—'}</td>
+      <td style="font-size:12px;cursor:pointer" onclick="setFilterMat('${e.mat||''}')" title="Filtra per questa attrezzatura">${e.mat||'—'}</td>
       <td><span class="badge badge-pine">${e.zona||'—'}</span></td>
       <td style="white-space:nowrap;font-weight:600">${e.serie||'—'} × ${e.rip||'—'}</td>
-      <td style="white-space:nowrap">${e.rec||'—'}</td>
+      <td class="hide-sm" style="white-space:nowrap">${e.rec||'—'}</td>
       <td>${e.fase?'<span class="badge badge-gray">'+e.fase+'</span>':'—'}</td>
-      <td>${e.pct?'<span class="badge badge-honey">'+e.pct+'</span>':'—'}</td>
+      <td class="hide-sm">${e.pct?'<span class="badge badge-honey">'+e.pct+'</span>':'—'}</td>
       <td>${e.link?'<a href="'+e.link+'" target="_blank" class="link-badge">▶ Video</a>':'—'}</td>
-      <td><div class="btn-group"><button class="btn btn-secondary btn-sm" onclick="spostaEsercizi(['${e.id}'])" title="Sposta in ${ambitoEs === 'palestra' ? 'Riabilitazione' : 'Palestra'}">⇄</button><button class="btn btn-secondary btn-sm" onclick="editEsercizio('${e.id}')">✏️</button><button class="btn btn-danger btn-sm" onclick="delEsercizio('${e.id}')">🗑</button></div></td>
+      <td><button class="btn btn-secondary btn-sm" onclick="editEsercizio('${e.id}')" title="Modifica">✏️</button></td>
     </tr>`).join('')+'</tbody></table></div>';
 }
 
@@ -1393,11 +1425,49 @@ function salvaEsercizio() {
   saveAll(); closeModal('modal-esercizio'); renderEsercizi();
 }
 
-function delEsercizio(id) {
-  if(!confirm('Eliminare questo esercizio?')) return;
-  markDeleted('ps_del_esercizi', id);
-  delete pending.es[id]; savePending();
-  esercizi=esercizi.filter(x=>x.id!==id); saveAll(); renderEsercizi();
+function eliminaSelezionati() {
+  const ids = [...selEs];
+  if (!ids.length) return;
+  if (!confirm('Eliminare ' + ids.length + (ids.length > 1 ? ' esercizi' : ' esercizio') + '? Le schede già create non cambiano.')) return;
+  ids.forEach(id => { markDeleted('ps_del_esercizi', id); delete pending.es[id]; });
+  savePending();
+  esercizi = esercizi.filter(x => !selEs.has(x.id));
+  selEs.clear(); saveAll(); renderEsercizi();
+  showToast('🗑 Eliminati: ' + ids.length, 2500);
+}
+
+// ---- MODIFICA MULTIPLA (campi lasciati vuoti = invariati) ----
+const CAMPI_BULK = [['zona','be-zona'],['fase','be-fase'],['mat','be-mat'],['serie','be-serie'],['rip','be-rip'],['rec','be-rec'],['pct','be-pct']];
+function apriModificaMultipla() {
+  if (!selEs.size) return;
+  const clone = id => '<option value="">— non modificare —</option>' + document.getElementById(id).innerHTML.replace(/<option value="">[^<]*<\/option>/, '');
+  document.getElementById('be-zona').innerHTML = clone('e-zona');
+  document.getElementById('be-fase').innerHTML = clone('e-fase');
+  document.getElementById('be-mat').innerHTML  = clone('e-mat');
+  ['be-serie','be-rip','be-rec','be-pct'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('be-title').textContent = 'Modifica ' + selEs.size + (selEs.size > 1 ? ' esercizi' : ' esercizio');
+  openModal('modal-bulk-es');
+}
+function applicaModificaMultipla() {
+  const nuovi = {};
+  CAMPI_BULK.forEach(([k, id]) => {
+    let v = document.getElementById(id).value.trim();
+    if (v === '') return;
+    nuovi[k] = (k === 'serie') ? (parseInt(v, 10) || null) : v;
+    if (nuovi[k] === null) delete nuovi[k];
+  });
+  if (!Object.keys(nuovi).length) { showToast('Nessun campo da modificare', 2500); return; }
+  let n = 0;
+  esercizi.forEach(e => {
+    if (!selEs.has(e.id)) return;
+    const ch = Object.keys(nuovi).filter(k => String(e[k] ?? '') !== String(nuovi[k]));
+    if (!ch.length) return;
+    ch.forEach(k => { e[k] = nuovi[k]; });
+    markEs(e.id, ch); n++;
+  });
+  closeModal('modal-bulk-es');
+  selEs.clear(); saveAll(); renderEsercizi();
+  showToast('✅ Modificati: ' + n, 2500);
 }
 
 // ---- STATO MULTI-GIORNO ----
@@ -1894,6 +1964,7 @@ function buildSchedaHTML(inline) {
 function anteprimaScheda() {
   const ris = buildSchedaHTML(true);
   document.getElementById('preview-content').innerHTML = ris.schedaHtml;
+  document.getElementById('btn-prev-modifica').style.display = 'none';
   openModal('modal-preview');
 }
 
@@ -2082,6 +2153,8 @@ function renderSchede() {
 function viewScheda(id) {
   const s=schede.find(x=>x.id===id); if(!s) return;
   document.getElementById('preview-content').innerHTML=s.html;
+  const bm = document.getElementById('btn-prev-modifica');
+  bm.style.display = ''; bm.onclick = () => { closeModal('modal-preview'); apriModifica(id); };
   openModal('modal-preview');
 }
 
@@ -2312,7 +2385,7 @@ function renderPazienti() {
             ? s.giorni.reduce((a,g)=>a+g.esercizi.length,0)
             : (s.esercizi?s.esercizi.length:0);
           const gg = s.numGiorni > 1 ? ` · ${s.numGiorni}gg` : '';
-          return `<button class="btn btn-secondary btn-sm" onclick="viewScheda('${s.id}')">${s.data} — ${s.zona||'—'} (${totE} es.${gg})</button>`;
+          return `<div class="btn-group" style="gap:0"><button class="btn btn-secondary btn-sm" style="border-top-right-radius:0;border-bottom-right-radius:0" onclick="viewScheda('${s.id}')">${s.data} — ${s.zona||'—'} (${totE} es.${gg})</button><button class="btn btn-primary btn-sm" style="border-top-left-radius:0;border-bottom-left-radius:0" onclick="apriModifica('${s.id}')" title="Modifica">✏️</button></div>`;
         }).join('')}
       </div>
     </div>`;
@@ -2439,6 +2512,7 @@ function viewSchedaVersione(id, verIdx) {
   }
   document.getElementById('preview-content').innerHTML = htmlContent;
   closeModal('modal-modifica');
+  document.getElementById('btn-prev-modifica').style.display = 'none';
   openModal('modal-preview');
 }
 
