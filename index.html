@@ -531,11 +531,6 @@
     </div>
   </div>
 
-  <div class="btn-group no-print" style="margin-top:16px;flex-wrap:wrap">
-    <button class="btn btn-honey" onclick="salvaScheda()">💾 Salva scheda</button>
-    <button class="btn btn-primary" onclick="anteprimaScheda()">👁 Anteprima</button>
-    <button class="btn btn-danger btn-sm" onclick="resetScheda()">↺ Reset</button>
-  </div>
 </div>
 
 <!-- PAGE: PAZIENTI -->
@@ -627,6 +622,16 @@
 </div>
 
 <!-- MODAL: ANTEPRIMA -->
+<div class="modal-bg" id="modal-accesso">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-header">
+      <div class="modal-title" id="accesso-titolo">Accesso paziente</div>
+      <button class="modal-close" onclick="closeModal('modal-accesso')">✕</button>
+    </div>
+    <div id="accesso-body"></div>
+  </div>
+</div>
+
 <div class="modal-bg" id="modal-preview">
   <div class="modal" style="max-width:740px">
     <div class="modal-header">
@@ -2024,6 +2029,167 @@ function nuovaSchedaPaziente(nomeEnc) {
   window.scrollTo(0, 0);
 }
 
+// ── ACCESSI PAZIENTI (link personale con stato e scadenza) ──
+let accessoPaziente = '';
+const oggiIso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const dataItIso = iso => { const p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; };
+const escAttr = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+
+async function adminPronto() {
+  if (!sb) return false;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data || !data.session) return false;
+    const { data: ok } = await sb.rpc('is_admin');
+    return ok === true;
+  } catch (e) { return false; }
+}
+
+async function aggiornaBadgeAccessi() {
+  const badge = document.querySelectorAll('.acc-badge');
+  if (!badge.length || !(await adminPronto())) return;
+  const { data, error } = await sb.from('accessi_pazienti').select('paziente,stato,scadenza');
+  if (error) return;
+  const map = {}; (data || []).forEach(a => { map[a.paziente] = a; });
+  const oggi = oggiIso();
+  document.querySelectorAll('.acc-badge').forEach(el => {
+    const a = map[decodeURIComponent(el.dataset.acc)];
+    if (!a) { el.textContent = '· nessun accesso'; return; }
+    if (a.stato !== 'attivo') { el.textContent = '· ⏸ accesso sospeso'; return; }
+    if (a.scadenza && a.scadenza < oggi) { el.textContent = '· ⌛ accesso scaduto'; return; }
+    el.textContent = '· 🟢 accesso attivo' + (a.scadenza ? ' fino al ' + dataItIso(a.scadenza) : '');
+  });
+}
+
+function apriAccesso(nomeEnc) {
+  accessoPaziente = decodeURIComponent(nomeEnc);
+  document.getElementById('accesso-titolo').textContent = 'Accesso — ' + accessoPaziente;
+  openModal('modal-accesso');
+  renderAccesso();
+}
+
+async function loginAdmin() {
+  const email = document.getElementById('adm-email').value.trim();
+  const pw = document.getElementById('adm-pw').value;
+  if (!email || !pw) { showToast('⚠️ Inserisci email e password', 3000); return; }
+  const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+  if (error) { showToast('⚠️ Accesso non riuscito: ' + error.message, 4000); return; }
+  renderAccesso(); aggiornaBadgeAccessi();
+}
+async function logoutAdmin() { await sb.auth.signOut(); renderAccesso(); document.querySelectorAll('.acc-badge').forEach(e => e.textContent = ''); }
+
+async function renderAccesso() {
+  const body = document.getElementById('accesso-body');
+  if (!sb) { body.innerHTML = '<p>Connessione al database non disponibile.</p>'; return; }
+  body.innerHTML = '<p style="color:var(--muted,#5a6b68)">Caricamento…</p>';
+  const { data: sess } = await sb.auth.getSession();
+  if (!sess || !sess.session) {
+    body.innerHTML = `<p style="margin-bottom:14px;font-size:14px">Per gestire gli accessi accedi con il tuo account.</p>
+      <div class="field" style="margin-bottom:10px"><label>Email</label><input id="adm-email" type="email" autocomplete="username"></div>
+      <div class="field" style="margin-bottom:14px"><label>Password</label><input id="adm-pw" type="password" autocomplete="current-password"></div>
+      <button class="btn btn-primary" onclick="loginAdmin()">Accedi</button>`;
+    return;
+  }
+  const { data: ok } = await sb.rpc('is_admin');
+  if (ok !== true) {
+    body.innerHTML = `<p style="margin-bottom:14px;font-size:14px">Questo account non è autorizzato a gestire gli accessi.</p><button class="btn btn-secondary" onclick="logoutAdmin()">Esci</button>`;
+    return;
+  }
+  const { data: acc, error } = await sb.from('accessi_pazienti').select('*').eq('paziente', accessoPaziente).maybeSingle();
+  if (error) { body.innerHTML = '<p>Errore: ' + escAttr(error.message) + '</p>'; return; }
+  if (!acc) {
+    body.innerHTML = `<p style="margin-bottom:14px;font-size:14px">Questo paziente non ha ancora un link di accesso.</p>
+      <div class="btn-group"><button class="btn btn-primary" onclick="creaAccesso()">➕ Crea accesso</button>
+      <button class="btn btn-secondary" onclick="logoutAdmin()">Esci dall'account</button></div>`;
+    return;
+  }
+  const { data: dev } = await sb.from('accessi_dispositivi').select('device,ultimo_accesso').eq('accesso_id', acc.id).order('ultimo_accesso', { ascending: false });
+  const link = linkPaziente(acc.token);
+  const oggi = oggiIso();
+  const stato = acc.stato !== 'attivo' ? '⏸ Sospeso' : (acc.scadenza && acc.scadenza < oggi ? '⌛ Scaduto' : '🟢 Attivo');
+  body.innerHTML = `
+    <div style="font-size:15px;font-weight:700;margin-bottom:12px">${stato}${acc.scadenza ? ' · fino al ' + dataItIso(acc.scadenza) : ''}</div>
+    <div class="field" style="margin-bottom:10px"><label>Link del paziente</label><input id="acc-link" type="text" readonly value="${escAttr(link)}" onclick="this.select()"></div>
+    <div class="btn-group" style="margin-bottom:18px">
+      <button class="btn btn-primary btn-sm" onclick="copiaLinkAccesso()">📋 Copia link</button>
+      <button class="btn btn-honey btn-sm" onclick="condividiLinkAccesso()">📤 Condividi</button>
+    </div>
+    <div class="field" style="margin-bottom:10px"><label>Stato</label>
+      <select id="acc-stato"><option value="attivo"${acc.stato==='attivo'?' selected':''}>Attivo</option><option value="sospeso"${acc.stato==='sospeso'?' selected':''}>Sospeso</option></select></div>
+    <div class="field" style="margin-bottom:6px"><label>Valido fino al (vuoto = senza scadenza)</label><input id="acc-scad" type="date" value="${escAttr(acc.scadenza || '')}"></div>
+    <div class="btn-group" style="margin-bottom:10px">
+      <button class="btn btn-secondary btn-sm" onclick="rinnovaAccesso(1)">+1 mese</button>
+      <button class="btn btn-secondary btn-sm" onclick="rinnovaAccesso(3)">+3 mesi</button>
+    </div>
+    <div class="field" style="margin-bottom:10px"><label>Dispositivi consentiti</label><input id="acc-max" type="number" min="1" max="10" value="${acc.max_dispositivi}"></div>
+    <div class="field" style="margin-bottom:14px"><label>Note</label><input id="acc-note" type="text" value="${escAttr(acc.note || '')}"></div>
+    <div class="btn-group" style="margin-bottom:18px"><button class="btn btn-honey" onclick="salvaAccesso('${acc.id}')">💾 Salva</button></div>
+    <div style="font-size:13px;color:#5a6b68;margin-bottom:8px">Dispositivi collegati: ${(dev||[]).length} su ${acc.max_dispositivi}${acc.ultimo_accesso ? ' · ultimo accesso ' + new Date(acc.ultimo_accesso).toLocaleString('it-IT') : ' · mai aperto'}</div>
+    <div class="btn-group" style="margin-bottom:14px">
+      <button class="btn btn-secondary btn-sm" onclick="azzeraDispositivi('${acc.id}')">Azzera dispositivi</button>
+      <button class="btn btn-secondary btn-sm" onclick="nuovoLinkAccesso('${acc.id}')">🔄 Nuovo link</button>
+      <button class="btn btn-danger btn-sm" onclick="eliminaAccesso('${acc.id}')">Elimina accesso</button>
+    </div>
+    <hr style="margin:12px 0"><button class="btn btn-secondary btn-sm" onclick="logoutAdmin()">Esci dall'account</button>`;
+}
+
+function linkPaziente(token) {
+  return location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '') + 'paziente.html#t=' + token;
+}
+const nuovoToken = () => Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, '0')).join('');
+
+async function creaAccesso() {
+  const { error } = await sb.from('accessi_pazienti').insert({ paziente: accessoPaziente });
+  if (error) { showToast('⚠️ ' + error.message, 4000); return; }
+  renderAccesso(); aggiornaBadgeAccessi();
+}
+async function salvaAccesso(id) {
+  const max = parseInt(document.getElementById('acc-max').value, 10);
+  const { error } = await sb.from('accessi_pazienti').update({
+    stato: document.getElementById('acc-stato').value,
+    scadenza: document.getElementById('acc-scad').value || null,
+    max_dispositivi: (max >= 1 && max <= 10) ? max : 3,
+    note: document.getElementById('acc-note').value.trim() || null
+  }).eq('id', id);
+  if (error) { showToast('⚠️ ' + error.message, 4000); return; }
+  showToast('✅ Accesso salvato'); renderAccesso(); aggiornaBadgeAccessi();
+}
+function rinnovaAccesso(mesi) {
+  const el = document.getElementById('acc-scad');
+  const base = (el.value && el.value > oggiIso()) ? new Date(el.value + 'T12:00:00') : new Date();
+  base.setMonth(base.getMonth() + mesi);
+  el.value = base.getFullYear() + '-' + String(base.getMonth()+1).padStart(2,'0') + '-' + String(base.getDate()).padStart(2,'0');
+}
+async function azzeraDispositivi(id) {
+  if (!confirm('Scollegare tutti i dispositivi? Il paziente potrà riaprire il link da nuovi dispositivi.')) return;
+  const { error } = await sb.from('accessi_dispositivi').delete().eq('accesso_id', id);
+  if (error) { showToast('⚠️ ' + error.message, 4000); return; }
+  showToast('✅ Dispositivi azzerati'); renderAccesso();
+}
+async function nuovoLinkAccesso(id) {
+  if (!confirm('Generare un nuovo link? Quello vecchio smetterà subito di funzionare.')) return;
+  const { error } = await sb.from('accessi_pazienti').update({ token: nuovoToken() }).eq('id', id);
+  if (error) { showToast('⚠️ ' + error.message, 4000); return; }
+  await sb.from('accessi_dispositivi').delete().eq('accesso_id', id);
+  showToast('✅ Nuovo link generato'); renderAccesso();
+}
+async function eliminaAccesso(id) {
+  if (!confirm('Eliminare l\'accesso? Il link smetterà di funzionare.')) return;
+  const { error } = await sb.from('accessi_pazienti').delete().eq('id', id);
+  if (error) { showToast('⚠️ ' + error.message, 4000); return; }
+  showToast('✅ Accesso eliminato'); renderAccesso(); aggiornaBadgeAccessi();
+}
+async function copiaLinkAccesso() {
+  const v = document.getElementById('acc-link').value;
+  try { await navigator.clipboard.writeText(v); showToast('✅ Link copiato'); }
+  catch (e) { document.getElementById('acc-link').select(); showToast('Seleziona e copia il link', 3000); }
+}
+async function condividiLinkAccesso() {
+  const v = document.getElementById('acc-link').value;
+  if (navigator.share) { try { await navigator.share({ title: 'La tua scheda — Physio Shoulder', text: 'La tua scheda di esercizi:', url: v }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  copiaLinkAccesso();
+}
+
 function renderPazienti() {
   const el = document.getElementById('list-pazienti');
   const map = {};
@@ -2039,10 +2205,11 @@ function renderPazienti() {
       <div class="card-header">
         <div>
           <div class="card-title">${n}</div>
-          <div class="card-sub">${ss.length} scheda${ss.length>1?'e':''}</div>
+          <div class="card-sub">${ss.length} scheda${ss.length>1?'e':''} <span class="acc-badge" data-acc="${encodeURIComponent(n).replace(/'/g,'%27')}"></span></div>
         </div>
         <div class="btn-group">
           <button class="btn btn-primary btn-sm" onclick="nuovaSchedaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')">➕ Nuova scheda</button>
+          <button class="btn btn-secondary btn-sm" onclick="apriAccesso('${encodeURIComponent(n).replace(/'/g,'%27')}')">🔗 Accesso</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
@@ -2056,8 +2223,8 @@ function renderPazienti() {
       </div>
     </div>`;
   }).join('');
+  aggiornaBadgeAccessi();
 }
-
 
 
 

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>La tua scheda — Physio Shoulder</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+
+  @page { margin: 1.5cm; size: A4; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  .link-badge { display:inline-flex; align-items:center; gap:4px; background:#fef6e4; border:1px solid #de9e36; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:600; color:#92600a; text-decoration:none; }
+  a::after, a[href]::after { content: none !important; display: none !important; }
+  body { font-family:system-ui,-apple-system,sans-serif; max-width:820px; margin:32px auto; color:#1a2422; background:#fff; }
+  .scheda-preview { border-radius:9px; overflow:hidden; border:1px solid #d2dfdd; }
+  .scheda-header { padding:18px 24px 16px; background:#004640; border-bottom:4px solid #de9e36; }
+  .scheda-header-inner { display:flex; align-items:flex-start; justify-content:space-between; }
+  .scheda-header h2 { font-size:18px; font-weight:700; color:#fff; margin-bottom:4px; }
+  .meta { font-size:12px; color:#d2dfdd; line-height:1.6; }
+  .scheda-section-label { background:#de9e36; padding:6px 24px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#fff; }
+  .esercizio-row { padding:13px 24px; border-bottom:1px solid #eef0ef; display:grid; grid-template-columns:minmax(0,2fr) auto; gap:16px; align-items:start; }
+  .esercizio-num { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; background:#004640; color:#fff; border-radius:50%; font-size:11px; font-weight:700; margin-right:10px; flex-shrink:0; }
+  .esercizio-nome { font-weight:700; font-size:14px; color:#004640; display:flex; align-items:center; }
+  .esercizio-desc { font-size:12px; color:#5a6b68; margin-top:4px; line-height:1.5; padding-left:32px; }
+  .esercizio-params { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start; }
+  .param-box { background:#fef6e4; border:1px solid rgba(222,158,54,.4); border-radius:6px; padding:5px 11px; text-align:center; min-width:55px; }
+  .param-label { font-size:9px; text-transform:uppercase; color:#5a6b68; letter-spacing:.05em; font-weight:600; }
+  .param-val { font-size:14px; font-weight:700; color:#de9e36; margin-top:1px; }
+  .note-row { background:#fef6e4; border-left:4px solid #de9e36; margin:0 24px 10px; padding:7px 12px; font-size:12px; color:#7c5109; border-radius:0 5px 5px 0; }
+  .link-badge { display:inline-flex; align-items:center; gap:4px; background:#e8f0ef; border:1px solid #d2dfdd; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:600; color:#004640; text-decoration:none; margin-top:4px; margin-left:32px; }
+  .scheda-footer { padding:14px 24px; font-size:11px; color:#5a6b68; background:#f7f8f8; border-top:1px solid #d2dfdd; display:flex; align-items:center; justify-content:space-between; }
+  .note-generali-block { padding:12px 24px; background:#fffbeb; border-bottom:1px solid #f5c96a; }
+  .note-generali-block .label { font-weight:700; font-size:14px; color:#004640; display:flex; align-items:center; margin-bottom:4px; }
+  .note-generali-block .testo { font-size:12px; color:#5a6b68; line-height:1.5; white-space:pre-line; }
+  .legenda-block { padding:12px 24px 14px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
+  .legenda-block .label { font-weight:700; font-size:13px; color:#004640; margin-bottom:6px; }
+  .legenda-item { font-size:11px; color:#5a6b68; line-height:1.5; margin-bottom:4px; }
+  .legenda-item strong { color:#004640; }
+
+@media (max-width:640px){ body{margin:12px auto; padding:0 8px;} .esercizio-row{grid-template-columns:1fr; padding:12px 16px;} .esercizio-params{margin-left:32px;} }
+.pz-msg { text-align:center; margin:80px auto; max-width:420px; padding:0 16px; }
+.pz-msg h1 { font-size:20px; color:#004640; margin-bottom:10px; }
+.pz-msg p { font-size:15px; color:#5a6b68; line-height:1.55; }
+.pz-msg button { margin-top:18px; padding:10px 18px; border:0; border-radius:8px; background:#004640; color:#fff; font-size:15px; }
+.pz-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:0 0 10px; font-size:12px; color:#5a6b68; }
+.pz-prec { margin-top:22px; }
+.pz-prec summary { cursor:pointer; font-size:14px; color:#004640; font-weight:600; padding:8px 0; }
+.pz-prec .scheda-preview { margin-top:12px; }
+@media print { body { display:none !important; } }
+</style>
+</head>
+<body>
+<div id="app"><div class="pz-msg"><p>Caricamento…</p></div></div>
+<script>
+const SB_URL = 'https://oenqgugzmnnggfapuwsr.supabase.co';
+const SB_KEY = 'sb_publishable_3lgvGco73nlx5uZS1ifHCA_FhTsQSGC';
+const app = document.getElementById('app');
+
+const MESSAGGI = {
+  non_valido: ['Link non valido', 'Il link che hai aperto non è corretto. Controlla di averlo copiato per intero oppure chiedi un nuovo link al tuo fisioterapista.'],
+  sospeso: ['Accesso non attivo', 'Il tuo accesso alla scheda non è al momento attivo. Contatta il tuo fisioterapista per riattivarlo.'],
+  scaduto: ['Accesso scaduto', 'Il periodo di accesso alla tua scheda è terminato. Contatta il tuo fisioterapista per rinnovarlo.'],
+  troppi_dispositivi: ['Link già usato su altri dispositivi', 'Questo link è personale e può essere usato solo su un numero limitato di dispositivi. Contatta il tuo fisioterapista se hai cambiato telefono.'],
+  rete: ['Connessione non riuscita', 'Controlla la connessione a internet e riprova.']
+};
+
+function messaggio(chiave, conRiprova) {
+  const m = MESSAGGI[chiave] || MESSAGGI.non_valido;
+  app.innerHTML = '<div class="pz-msg"><h1></h1><p></p>' + (conRiprova ? '<button onclick="avvia()">Riprova</button>' : '') + '</div>';
+  app.querySelector('h1').textContent = m[0];
+  app.querySelector('p').textContent = m[1];
+}
+
+function deviceId() {
+  try {
+    let d = localStorage.getItem('ps_device');
+    if (!d || d.length < 8) {
+      d = (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)));
+      localStorage.setItem('ps_device', d);
+    }
+    return d;
+  } catch (e) {
+    return 'sess-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+  }
+}
+
+// Pulizia difensiva dell'HTML della scheda: niente script, frame o gestori di eventi.
+function pulisci(html) {
+  const doc = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html');
+  doc.querySelectorAll('script,iframe,object,embed,link,meta,base,form').forEach(n => n.remove());
+  doc.body.querySelectorAll('*').forEach(el => {
+    [...el.attributes].forEach(a => {
+      const nome = a.name.toLowerCase(), val = (a.value || '').trim().toLowerCase();
+      if (nome.startsWith('on') || ((nome === 'href' || nome === 'src') && val.startsWith('javascript:'))) el.removeAttribute(a.name);
+    });
+    if (el.tagName === 'A') { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer'); }
+  });
+  return doc.body.innerHTML;
+}
+
+function dataIt(iso) { const p = String(iso).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso; }
+
+async function avvia() {
+  const m = location.hash.match(/[#&]t=([A-Za-z0-9]+)/);
+  if (!m) return messaggio('non_valido');
+  if (typeof supabase === 'undefined') return messaggio('rete', true);
+  app.innerHTML = '<div class="pz-msg"><p>Caricamento…</p></div>';
+  let r;
+  try {
+    const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data, error } = await sb.rpc('scheda_paziente', { p_token: m[1], p_device: deviceId() });
+    if (error) throw error;
+    r = data;
+  } catch (e) {
+    console.error(e);
+    return messaggio('rete', true);
+  }
+  if (!r || !r.ok) return messaggio(r && r.motivo, false);
+
+  const schede = r.schede || [];
+  if (!schede.length) {
+    app.innerHTML = '<div class="pz-msg"><h1>Nessuna scheda</h1><p>Non ci sono ancora schede per te. Il tuo fisioterapista la caricherà a breve.</p></div>';
+    return;
+  }
+  document.title = 'Scheda ' + r.paziente + ' — Physio Shoulder';
+  let h = '<div class="pz-top"><span></span><span>' + (r.scadenza ? 'Accesso valido fino al ' + dataIt(r.scadenza) : '') + '</span></div>';
+  h += pulisci(schede[0].html);
+  if (schede.length > 1) {
+    h += '<details class="pz-prec"><summary>Schede precedenti (' + (schede.length - 1) + ')</summary>';
+    schede.slice(1).forEach(s => { h += '<div style="margin:6px 0 4px;font-size:12px;color:#5a6b68"></div>' + pulisci(s.html); });
+    h += '</details>';
+  }
+  app.innerHTML = h;
+  app.querySelectorAll('.pz-prec > div[style]').forEach((d, i) => { d.textContent = 'Scheda del ' + (schede[i + 1].data || ''); });
+}
+avvia();
+</script>
+</body>
+</html>
