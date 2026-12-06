@@ -358,6 +358,19 @@
   .exercise-slot .grip { padding:10px 8px; touch-action:none; font-size:18px; color:var(--gray600); }
   .exercise-slot.dragging { opacity:.4; }
   .exercise-slot.drag-over { border-color:var(--honey); box-shadow:0 0 0 2px rgba(222,158,54,.35); }
+
+  /* ---- Esercizi nella scheda: due righe su telefono ---- */
+  @media (max-width:768px) {
+    .exercise-slot { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:6px 6px; padding:10px; }
+    .exercise-slot .grip { grid-column:1; grid-row:1; padding:6px 4px; }
+    .exercise-slot .slot-name { grid-column:2; grid-row:1; min-width:0; }
+    .exercise-slot > .btn-danger { grid-column:3; grid-row:1; width:32px; height:32px; min-height:32px; padding:0; border:none; background:transparent; color:#a32121; font-size:16px; line-height:1; box-shadow:none; }
+    .exercise-slot .slot-params { grid-column:1 / -1; grid-row:2; display:grid; grid-template-columns:.7fr 1fr 1fr 1fr 1.9fr; gap:6px; }
+    .exercise-slot .slot-param { min-width:0; width:auto; }
+    .exercise-slot .slot-param label { display:block; font-size:8px; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .exercise-slot .slot-param input { width:100% !important; min-width:0; min-height:36px; padding:4px 5px !important; font-size:13px !important; text-align:center; box-sizing:border-box; }
+    .exercise-slot .slot-param.slot-note input, .exercise-slot .slot-param:last-child input { text-align:left; }
+  }
 </style>
 </head>
 <body>
@@ -365,10 +378,9 @@
 <header class="app-top"><div class="app-brand">Physio Shoulder</div><h1 id="app-title">Database esercizi</h1></header>
 <nav>
   <div class="nav-logo"><img src="data:image/png;base64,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" alt="Physio Shoulder"></div>
-  <button class="nav-tab active" onclick="goTo('esercizi',this)">📋 Esercizi</button>
-  <button class="nav-tab" onclick="goTo('genera',this)">✨ Crea</button>
-  <button class="nav-tab" onclick="goTo('schede',this)">🗂 Schede</button>
-  <button class="nav-tab" onclick="goTo('pazienti',this)">👤 Pazienti</button>
+  <button class="nav-tab active" data-page="esercizi" onclick="goTo('esercizi')">📋 Esercizi</button>
+  <button class="nav-tab" data-page="schede" onclick="goTo('schede')">🗂 Schede</button>
+  <button class="nav-tab" data-page="pazienti" onclick="goTo('pazienti')">👤 Pazienti</button>
   <div id="sync-indicator" class="sync-indicator sync-init" onclick="manualSync()" title="Stato sincronizzazione — tocca per forzare il sync">
     <span class="sync-dot"></span><span class="sync-label">Avvio…</span>
   </div>
@@ -455,7 +467,7 @@
       <div class="section-title">Schede salvate</div>
       <div class="section-sub" id="count-schede">0 schede</div>
     </div>
-    <button class="btn btn-primary" onclick="goTo('genera',document.querySelectorAll('.nav-tab')[2])">+ Crea nuova scheda</button>
+    <button class="btn btn-primary" onclick="goTo('genera')">+ Crea nuova scheda</button>
   </div>
   <div id="list-schede"></div>
 </div>
@@ -1314,11 +1326,12 @@ window.addEventListener('offline', () => { setConnState('offline'); });
 
 
 // ---- NAV ----
-function goTo(page, btn) {
+function goTo(page) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
-  btn.classList.add('active');
+  const _tab = document.querySelector('.nav-tab[data-page="' + (page === 'genera' ? 'schede' : page) + '"]');
+  if (_tab) _tab.classList.add('active');
   const _t = document.getElementById('app-title');
   if (_t) _t.textContent = { esercizi:'Database esercizi', schede:'Schede salvate', genera:'Crea scheda', pazienti:'Pazienti' }[page] || '';
   if(page==='esercizi') renderEsercizi();
@@ -1895,7 +1908,7 @@ function modelliHtml() {
 function usaModello(id) {
   const m = schede.find(x => x.id === id);
   if (!m) return;
-  goTo('genera', document.querySelectorAll('.nav-tab')[2]);
+  goTo('genera');
   if ((m.ambito || 'palestra') !== gAmbito) setAmbitoScheda(m.ambito || 'palestra');
   renderSelectModelli();
   document.getElementById('g-modello').value = id;
@@ -2037,9 +2050,9 @@ const PRINT_CSS = `
   .note-row { background:#fef6e4; border-left:4px solid #de9e36; margin:0 24px 10px; padding:7px 12px; font-size:12px; color:#7c5109; border-radius:0 5px 5px 0; }
   .link-badge { display:inline-flex; align-items:center; gap:4px; background:#e8f0ef; border:1px solid #d2dfdd; border-radius:5px; padding:3px 8px; font-size:11px; font-weight:600; color:#004640; text-decoration:none; margin-top:4px; margin-left:32px; }
   .scheda-footer { padding:14px 24px; font-size:11px; color:#5a6b68; background:#f7f8f8; border-top:1px solid #d2dfdd; display:flex; align-items:center; justify-content:space-between; }
-  .note-generali-block { padding:12px 24px; background:#fffbeb; border-bottom:1px solid #f5c96a; }
-  .note-generali-block .label { font-weight:700; font-size:14px; color:#004640; display:flex; align-items:center; margin-bottom:4px; }
-  .note-generali-block .testo { font-size:12px; color:#5a6b68; line-height:1.5; white-space:pre-line; }
+  .note-generali-block { padding:10px 24px 12px; background:#f7f8f8; border-bottom:1px solid #d2dfdd; }
+  .note-generali-block .label { font-weight:700; font-size:11px; color:#004640; margin-bottom:4px; }
+  .note-generali-block .testo { font-size:11px; color:#3d4f4c; line-height:1.5; white-space:pre-line; }
   .legenda-block { padding:10px 24px 12px; background:#f7f8f8; border-top:1px solid #d2dfdd; }
   .legenda-block .label { font-weight:700; font-size:10px; color:#004640; margin-bottom:4px; }
   .legenda-item { font-size:9px; color:#5a6b68; line-height:1.45; margin-bottom:3px; }
@@ -2333,7 +2346,7 @@ function nuovaSchedaPaziente(nomeEnc) {
   document.getElementById('g-obiettivi').value = '';
   document.getElementById('g-giorno-nome').value = '';
   renderGiornoTabs(); renderGiorniContainer();
-  goTo('genera', document.querySelectorAll('.nav-tab')[2]);
+  goTo('genera');
   window.scrollTo(0, 0);
 }
 
@@ -2407,7 +2420,7 @@ async function renderAccesso() {
   if (error) { body.innerHTML = '<p>Errore: ' + escAttr(error.message) + '</p>'; return; }
   if (!acc) {
     body.innerHTML = `<p style="margin-bottom:14px;font-size:14px">Questo paziente non ha ancora un link di accesso.</p>
-      <div class="btn-group"><button class="btn btn-primary" onclick="creaAccesso()">➕ Crea accesso</button>
+      <div class="btn-group"><button class="btn btn-primary" onclick="creaAccesso()">+ Crea accesso</button>
       <button class="btn btn-secondary" onclick="logoutAdmin()">Esci dall'account</button></div>`;
     return;
   }
@@ -2516,7 +2529,7 @@ function renderPazienti() {
           <div class="card-sub">${ss.length} scheda${ss.length>1?'e':''} <span class="acc-badge" data-acc="${encodeURIComponent(n).replace(/'/g,'%27')}"></span></div>
         </div>
         <div class="btn-group">
-          <button class="btn btn-primary btn-sm" onclick="nuovaSchedaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')">➕ Nuova scheda</button>
+          <button class="btn btn-primary btn-sm" onclick="nuovaSchedaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')">+ Nuova scheda</button>
           <button class="btn btn-secondary btn-sm" onclick="apriAccesso('${encodeURIComponent(n).replace(/'/g,'%27')}')">🔗 Accesso</button>
           <button class="btn btn-danger btn-sm" onclick="chiediEliminaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')" title="Elimina paziente">🗑 Elimina paziente</button>
         </div>
