@@ -371,6 +371,9 @@
     .exercise-slot .slot-param input { width:100% !important; min-width:0; min-height:36px; padding:4px 5px !important; font-size:13px !important; text-align:center; box-sizing:border-box; }
     .exercise-slot .slot-param.slot-note input, .exercise-slot .slot-param:last-child input { text-align:left; }
   }
+
+  .ex-vid { min-width:56px; text-align:center; flex:none; }
+  @media (max-width:768px) { .ex-row, .ex-head { gap:8px; padding:12px; } .ex-vid { min-width:50px; } }
 </style>
 </head>
 <body>
@@ -400,14 +403,7 @@
     <button id="amb-riabilitazione" class="btn btn-secondary btn-sm" onclick="setAmbitoEs('riabilitazione')">🩺 Riabilitazione</button>
   </div>
   <div class="search-bar">
-    <input type="text" id="search-esercizi" placeholder="Cerca per nome, zona, descrizione…" oninput="renderEsercizi()">
-    <select id="filter-distretto" onchange="renderEsercizi()" style="width:170px">
-      <option value="">Tutti i distretti</option>
-      <option value="superiore">Parte Superiore</option>
-      <option value="inferiore">Parte Inferiore</option>
-      <option value="core">Core</option>
-      <option value="cardio">Cardio</option>
-    </select>
+    <input type="text" id="search-esercizi" placeholder="Cerca per nome o zona" oninput="renderEsercizi()">
     <select id="filter-zona" onchange="renderEsercizi()" style="width:190px">
       <option value="">Tutte le zone</option>
       <optgroup label="─ Parte Superiore ─">
@@ -433,12 +429,6 @@
         <option>Warm-up</option>
       </optgroup>
     </select>
-    <select id="filter-fase" onchange="renderEsercizi()" style="width:180px">
-      <option value="">Tutti i livelli</option>
-      <option>Post-infortunio</option>
-      <option>Performance</option>
-      <option>Forza resistiva</option>
-    </select>
     <select id="filter-mat" onchange="renderEsercizi()" style="width:180px">
       <option value="">Tutte le attrezzature</option>
       <option>Corpo libero</option>
@@ -446,8 +436,7 @@
       <option>Manubri</option>
       <option>Bilanciere</option>
       <option>TRX</option>
-      <option>Cavi</option>
-      <option>Macchina</option>
+      <option>Cavi/Macchina</option>
       <option>Kettlebell</option>
       <option>Smith machine</option>
       <option>Pallone / Fitball</option>
@@ -539,29 +528,10 @@
       <div class="card">
         <div class="card-title" style="margin-bottom:11px">Aggiungi esercizio</div>
         <div class="form-grid" style="margin-bottom:9px">
-          <div class="field">
-            <label>Distretto</label>
-            <select id="g-distretto" onchange="updateZonaSpecifica()">
-              <option value="">Tutti i distretti</option>
-              <option value="superiore">Parte Superiore</option>
-              <option value="inferiore">Parte Inferiore</option>
-              <option value="core">Core</option>
-              <option value="cardio">Cardio</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Zona specifica</label>
+          <div class="field full">
+            <label>Zona</label>
             <select id="g-zona-specifica" onchange="renderPicker()">
               <option value="">Tutte le zone</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Livello</label>
-            <select id="g-fase" onchange="renderPicker()">
-              <option value="">Tutti i livelli</option>
-              <option>Post-infortunio</option>
-              <option>Performance</option>
-              <option>Forza resistiva</option>
             </select>
           </div>
           <div class="field full">
@@ -573,8 +543,7 @@
       <option>Manubri</option>
       <option>Bilanciere</option>
       <option>TRX</option>
-      <option>Cavi</option>
-      <option>Macchina</option>
+      <option>Cavi/Macchina</option>
       <option>Kettlebell</option>
       <option>Smith machine</option>
       <option>Pallone / Fitball</option>
@@ -720,8 +689,7 @@
           <option>Manubri</option>
           <option>Bilanciere</option>
           <option>TRX</option>
-          <option>Cavi</option>
-          <option>Macchina</option>
+          <option>Cavi/Macchina</option>
           <option>Kettlebell</option>
           <option>Smith machine</option>
           <option>Pallone / Fitball</option>
@@ -807,15 +775,6 @@
         <label>Zona target</label>
         <input id="mod-zona" type="text" placeholder="Es. Spalla destra, Ginocchio sx, Lombare…">
       </div>
-      <div class="field">
-        <label>Livello</label>
-        <select id="mod-fase">
-          <option value="">— tutti i livelli —</option>
-          <option>Post-infortunio</option>
-          <option>Performance</option>
-          <option>Forza resistiva</option>
-        </select>
-      </div>
       <div class="field" style="grid-column:1/-1">
         <label>Note generali per il paziente</label>
         <textarea id="mod-note-generali" style="min-height:64px"></textarea>
@@ -832,21 +791,8 @@
 
       <!-- Aggiungi esercizio in modifica -->
       <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
-        <select id="mod-distretto" onchange="updateModZonaSpecifica()" style="flex:1;min-width:120px">
-          <option value="">Tutti i distretti</option>
-          <option value="superiore">Parte Superiore</option>
-          <option value="inferiore">Parte Inferiore</option>
-          <option value="core">Core</option>
-          <option value="cardio">Cardio</option>
-        </select>
         <select id="mod-zona-specifica" onchange="renderModPicker()" style="flex:1;min-width:120px">
           <option value="">Tutte le zone</option>
-        </select>
-        <select id="mod-fase-filter" onchange="renderModPicker()" style="flex:1;min-width:120px">
-          <option value="">Tutti i livelli</option>
-          <option>Post-infortunio</option>
-          <option>Performance</option>
-          <option>Forza resistiva</option>
         </select>
         <select id="mod-mat" onchange="renderModPicker()" style="flex:1;min-width:120px">
           <option value="">Tutte le attrezzature</option>
@@ -855,8 +801,7 @@
       <option>Manubri</option>
       <option>Bilanciere</option>
       <option>TRX</option>
-      <option>Cavi</option>
-      <option>Macchina</option>
+      <option>Cavi/Macchina</option>
       <option>Kettlebell</option>
       <option>Smith machine</option>
       <option>Pallone / Fitball</option>
@@ -1357,9 +1302,7 @@ function setFilterMat(mat) {
 
 function resetFiltri() {
   document.getElementById('search-esercizi').value = '';
-  document.getElementById('filter-distretto').value = '';
   document.getElementById('filter-zona').value = '';
-  document.getElementById('filter-fase').value = '';
   document.getElementById('filter-mat').value = '';
   renderEsercizi();
 }
@@ -1397,17 +1340,26 @@ function setAmbitoEs(a) {
   renderEsercizi();
 }
 
+// Cavi e Macchina sono ora un'unica attrezzatura
+function migraMateriali() {
+  let n = 0;
+  esercizi.forEach(e => {
+    if (/^(cavi|macchina|cavi\s*\/\s*macchina)$/i.test((e.mat || '').trim()) && e.mat !== 'Cavi/Macchina') {
+      e.mat = 'Cavi/Macchina'; markEs(e.id, ['mat']); n++;
+    }
+  });
+  if (n) saveAll();
+}
+
 function renderEsercizi() {
   const q         = (document.getElementById('search-esercizi').value||'').toLowerCase();
-  const distretto = document.getElementById('filter-distretto')?.value || '';
+  migraMateriali();
   const zona = document.getElementById('filter-zona').value;
-  const fase = document.getElementById('filter-fase').value;
   const mat  = document.getElementById('filter-mat')?.value || '';
   let f = esercizi.filter(e => {
     const m = !q || e.nome.toLowerCase().includes(q)||(e.zona||'').toLowerCase().includes(q);
     const matOk = !mat || (e.mat||'').toLowerCase().includes(mat.toLowerCase());
-    const distOk = !distretto || DISTRETTI[distretto]?.includes(e.zona);
-    return (e.ambito || 'palestra') === ambitoEs && m && distOk && (!zona||e.zona===zona) && (!fase||e.fase===fase) && matOk;
+    return (e.ambito || 'palestra') === ambitoEs && m && (!zona||e.zona===zona) && matOk;
   });
   const nAmb = esercizi.filter(e => (e.ambito || 'palestra') === ambitoEs).length;
   document.getElementById('count-esercizi').textContent = nAmb + (ambitoEs === 'riabilitazione' ? ' esercizi di riabilitazione' : ' esercizi di palestra');
@@ -1425,8 +1377,9 @@ function renderEsercizi() {
     + f.map(e => `<div class="ex-row${selEs.has(e.id) ? ' sel' : ''}">
       <input type="checkbox" aria-label="Seleziona ${e.nome}" ${selEs.has(e.id) ? 'checked' : ''} onchange="toggleSelEs('${e.id}', this.checked)">
       <div class="ex-main"><div class="ex-name">${e.nome}</div>
-        <div class="ex-sub"><span>${e.zona || '—'}</span><span class="mat-chip" onclick="setFilterMat('${e.mat || ''}')" title="Filtra per questa attrezzatura">${e.mat || '—'}</span>${e.link ? '<a href="' + e.link + '" target="_blank" class="link-badge">Video</a>' : ''}</div></div>
+        <div class="ex-sub"><span>${e.zona || '—'}</span><span class="mat-chip" onclick="setFilterMat('${e.mat || ''}')" title="Filtra per questa attrezzatura">${e.mat || '—'}</span></div></div>
       <div class="ex-rep">${e.serie || '—'} × ${e.rip || '—'}</div>
+      <div class="ex-vid">${e.link ? '<a href="' + e.link + '" target="_blank" class="link-badge">Video</a>' : ''}</div>
       <button class="btn btn-secondary btn-sm" onclick="editEsercizio('${e.id}')" title="Modifica">✏️</button>
     </div>`).join('') + '</div>';
 }
@@ -1734,19 +1687,15 @@ function initModDrag() {
 }
 
 // ---- PICKER ----
-// Mappa distretto → zone anatomiche
-const DISTRETTI = {
-  superiore: ['Petto','Spalle','Dorsali','Bicipiti','Tricipiti'],
-  inferiore: ['Quadricipiti','Femorali','Glutei','Affondi','Adduttori/Abduttori','Polpacci'],
-  core:      ['Addome','Mobilità'],
-  cardio:    ['Cardio','Warm-up'],
-};
-
+// Zone raggruppate come nel menu "Zona anatomica" dell'esercizio
+function opzioniZone() {
+  return '<option value="">Tutte le zone</option>' + [...document.querySelectorAll('#e-zona optgroup')].map(g => g.outerHTML).join('');
+}
 function updateZonaSpecifica() {
-  const distretto = document.getElementById('g-distretto').value;
   const sel = document.getElementById('g-zona-specifica');
-  const zone = distretto ? (DISTRETTI[distretto]||[]) : Object.values(DISTRETTI).flat();
-  sel.innerHTML = '<option value="">Tutte le zone</option>' + zone.map(z=>`<option>${z}</option>`).join('');
+  const cur = sel.value;
+  sel.innerHTML = opzioniZone();
+  sel.value = cur;
   renderPicker();
 }
 
@@ -1768,14 +1717,10 @@ function setAmbitoScheda(a) {
 }
 
 function renderPicker() {
-  const distretto = document.getElementById('g-distretto')?.value || '';
   const zonaSpec  = document.getElementById('g-zona-specifica')?.value || '';
-  const fase      = document.getElementById('g-fase')?.value || '';
   const mat       = document.getElementById('g-mat')?.value || '';
   let opts = esercizi.filter(e => (e.ambito || 'palestra') === gAmbito);
-  if (distretto) opts = opts.filter(e => DISTRETTI[distretto]?.includes(e.zona));
   if (zonaSpec)  opts = opts.filter(e => e.zona === zonaSpec);
-  if (fase)      opts = opts.filter(e => !e.fase || e.fase === fase);
   if (mat)       opts = opts.filter(e => (e.mat||'').toLowerCase().includes(mat.toLowerCase()));
   document.getElementById('g-picker').innerHTML =
     '<option value="">— scegli esercizio dal database —</option>' +
@@ -2554,22 +2499,18 @@ function renderPazienti() {
 
 // ---- MODIFICA SCHEDA ----
 function updateModZonaSpecifica() {
-  const distretto = document.getElementById('mod-distretto').value;
   const sel = document.getElementById('mod-zona-specifica');
-  const zone = distretto ? (DISTRETTI[distretto]||[]) : Object.values(DISTRETTI).flat();
-  sel.innerHTML = '<option value="">Tutte le zone</option>' + zone.map(z=>`<option>${z}</option>`).join('');
+  const cur = sel.value;
+  sel.innerHTML = opzioniZone();
+  sel.value = cur;
   renderModPicker();
 }
 
 function renderModPicker() {
-  const dist     = document.getElementById('mod-distretto')?.value || '';
   const zonaSpec = document.getElementById('mod-zona-specifica')?.value || '';
-  const fase     = document.getElementById('mod-fase-filter')?.value || '';
   const mat      = document.getElementById('mod-mat')?.value || '';
   let opts = esercizi.filter(e => (e.ambito || 'palestra') === ((schede.find(x => x.id === schedaInModifica) || {}).ambito || 'palestra'));
-  if (dist)     opts = opts.filter(e => DISTRETTI[dist]?.includes(e.zona));
   if (zonaSpec) opts = opts.filter(e => e.zona === zonaSpec);
-  if (fase)     opts = opts.filter(e => !e.fase || e.fase === fase);
   if (mat)      opts = opts.filter(e => (e.mat||'').toLowerCase().includes(mat.toLowerCase()));
   document.getElementById('mod-picker').innerHTML =
     '<option value="">— scegli esercizio —</option>' +
@@ -2595,7 +2536,6 @@ function apriModifica(id) {
   document.getElementById('mod-diagnosi').value = s.diagnosi || '';
   document.getElementById('mod-data').valueAsDate = new Date();
   document.getElementById('mod-zona').value = s.zona || '';
-  document.getElementById('mod-fase').value = s.fase || '';
   document.getElementById('mod-note-generali').value = s.noteGen || '';
 
   // Copia giorni in stato di lavoro
@@ -2614,8 +2554,6 @@ function apriModifica(id) {
   renderStorico(s);
 
   // Popola picker modifica
-  if (document.getElementById('mod-distretto'))
-    document.getElementById('mod-distretto').value = '';
   updateModZonaSpecifica();
 
   renderModGiornoTabs();
@@ -2751,7 +2689,7 @@ function salvaModifica() {
   const nuovoNome  = document.getElementById('mod-nome').value.trim() || s.nome;
   const nuovaDiagnosi = document.getElementById('mod-diagnosi').value.trim();
   const nuovaZona  = document.getElementById('mod-zona').value;
-  const nuovaFase  = document.getElementById('mod-fase').value;
+  const nuovaFase  = s.fase || '';
   const nuoveNote  = document.getElementById('mod-note-generali').value.trim();
   const dataStr    = nuovaData
     ? new Date(nuovaData).toLocaleDateString('it-IT')
