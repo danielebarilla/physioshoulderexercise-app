@@ -348,6 +348,16 @@
     .section-header .section-title { display:none; }
     #toast { bottom:84px !important; }
   }
+
+  /* ---- Modali e trascinamento (stile A) ---- */
+  .modal { border:1px solid #dce6e3; box-shadow:0 12px 40px rgba(0,30,28,.28); }
+  .modal-header { border-bottom:1px solid #dce6e3; padding-bottom:12px; margin-bottom:16px; }
+  .modal-title { font-size:18px; }
+  .modal-close { width:44px; height:44px; font-size:20px; color:var(--gray600); border-radius:8px; display:flex; align-items:center; justify-content:center; }
+  .modal hr { border:none; border-top:1px solid #dce6e3; margin:16px 0; }
+  .exercise-slot .grip { padding:10px 8px; touch-action:none; font-size:18px; color:var(--gray600); }
+  .exercise-slot.dragging { opacity:.4; }
+  .exercise-slot.drag-over { border-color:var(--honey); box-shadow:0 0 0 2px rgba(222,158,54,.35); }
 </style>
 </head>
 <body>
@@ -595,6 +605,29 @@
   <div id="list-pazienti"></div>
 </div>
 
+<!-- MODAL: CONFERMA ELIMINAZIONE -->
+<div class="modal-bg" id="modal-conferma" style="z-index:300">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <div class="modal-title" id="conf-titolo">Eliminare?</div>
+      <button class="modal-close" onclick="confermaAnnulla()">✕</button>
+    </div>
+    <p id="conf-testo" style="font-size:14px;line-height:1.5"></p>
+    <div id="conf-avviso-wrap" style="display:none;margin-top:14px;padding:12px;border-radius:8px;background:#fdecea;border:1px solid #e0a8a3">
+      <div id="conf-avviso" style="font-size:13px;color:#7a1414;font-weight:600;line-height:1.45"></div>
+      <label style="display:flex;gap:10px;align-items:center;margin-top:10px;text-transform:none;letter-spacing:0;font-size:13px;color:#7a1414">
+        <input type="checkbox" id="conf-chk" style="width:22px;height:22px;accent-color:#a32121" onchange="document.getElementById('conf-ok').disabled = !this.checked">
+        Ho capito, voglio eliminare
+      </label>
+    </div>
+    <hr>
+    <div class="btn-group">
+      <button class="btn btn-danger" id="conf-ok" onclick="confermaOk()">Elimina</button>
+      <button class="btn btn-secondary" onclick="confermaAnnulla()">Annulla</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: MODIFICA MULTIPLA ESERCIZI -->
 <div class="modal-bg" id="modal-bulk-es">
   <div class="modal">
@@ -716,6 +749,7 @@
       <div class="modal-title">Anteprima scheda</div>
       <button class="modal-close" onclick="closeModal('modal-preview')">✕</button>
     </div>
+    <div id="prev-ver-wrap" style="display:none;margin-bottom:12px"><div class="field"><label>Versione da vedere</label><select id="prev-versione" onchange="cambiaVersioneAnteprima()"></select></div></div>
     <div id="preview-content"></div>
     <hr>
     <div class="btn-group no-print">
@@ -1607,109 +1641,83 @@ function renderGiorniContainer() {
 
 
 // ── DRAG & DROP (addEventListener dopo render) ────────────────────────────────
-let dragSrcG = null;
 let dragSrcI = null;
 
-function initDragDrop() {
-  const slots = document.querySelectorAll('.exercise-slot');
+// Riordino per trascinamento (mouse e touch) condiviso da "Crea scheda" e "Modifica scheda"
+function bindSlotDrag(slots, getArr, rerender) {
+  const clearOver = () => slots.forEach(x => x.classList.remove('drag-over'));
+  const muovi = (da, a) => { const arr = getArr(); const [m] = arr.splice(da, 1); arr.splice(a, 0, m); rerender(); };
   slots.forEach(slot => {
-    const g = parseInt(slot.dataset.giorno);
-    const i = parseInt(slot.dataset.idx);
-    const isActive = (g === giornoAttivo);
-    if (!isActive) return;
-
-    // Abilita drag solo sul grip
+    const i = parseInt(slot.dataset.idx, 10);
     const grip = slot.querySelector('.grip');
-    if (!grip) return;
+    if (!grip || isNaN(i)) return;
 
-    grip.addEventListener('mousedown', () => { slot.setAttribute('draggable','true'); });
+    // mouse
+    grip.addEventListener('mousedown', () => slot.setAttribute('draggable', 'true'));
     slot.addEventListener('dragstart', e => {
-      dragSrcG = g; dragSrcI = i;
+      dragSrcI = i;
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(i));
       setTimeout(() => slot.classList.add('dragging'), 0);
     });
-    slot.addEventListener('dragend', () => {
-      slot.classList.remove('dragging');
-      slot.setAttribute('draggable','false');
-      document.querySelectorAll('.exercise-slot').forEach(s => s.classList.remove('drag-over'));
-    });
-    slot.addEventListener('dragover', e => {
-      e.preventDefault();
-      if (parseInt(slot.dataset.idx) !== dragSrcI) slot.classList.add('drag-over');
-    });
+    slot.addEventListener('dragend', () => { slot.classList.remove('dragging'); slot.setAttribute('draggable', 'false'); clearOver(); });
+    slot.addEventListener('dragover', e => { e.preventDefault(); if (i !== dragSrcI) slot.classList.add('drag-over'); });
     slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
     slot.addEventListener('drop', e => {
-      e.preventDefault();
-      slot.classList.remove('drag-over');
-      const targetI = parseInt(slot.dataset.idx);
-      if (dragSrcG !== g || dragSrcI === targetI) return;
-      const arr = giorni[dragSrcG].esercizi;
-      const [moved] = arr.splice(dragSrcI, 1);
-      arr.splice(targetI, 0, moved);
-      renderGiorniContainer();
+      e.preventDefault(); slot.classList.remove('drag-over');
+      if (dragSrcI !== null && dragSrcI !== i) muovi(dragSrcI, i);
+      dragSrcI = null;
     });
 
-    // Touch support
-    let touchClone = null, touchStartY = 0, touchStartX = 0;
+    // touch
+    let clone = null, y0 = 0, x0 = 0;
+    const sotto = t => {
+      if (clone) clone.style.display = 'none';
+      const el = document.elementFromPoint(t.clientX, t.clientY);
+      if (clone) clone.style.display = '';
+      const tg = el && el.closest('.exercise-slot');
+      return tg && slots.includes(tg) ? tg : null;
+    };
     grip.addEventListener('touchstart', e => {
       e.preventDefault();
-      dragSrcG = g; dragSrcI = i;
-      const touch = e.touches[0];
-      touchStartY = touch.clientY;
-      touchStartX = touch.clientX;
-      const rect = slot.getBoundingClientRect();
-      touchClone = slot.cloneNode(true);
-      Object.assign(touchClone.style, {
-        position:'fixed', left:rect.left+'px', top:rect.top+'px',
-        width:rect.width+'px', opacity:'.85', zIndex:'9999',
-        pointerEvents:'none', borderRadius:'8px',
-        border:'2px dashed var(--honey)', background:'#fff',
-        boxShadow:'0 8px 24px rgba(0,0,0,.2)'
-      });
-      document.body.appendChild(touchClone);
+      dragSrcI = i;
+      const t = e.touches[0]; y0 = t.clientY; x0 = t.clientX;
+      const r = slot.getBoundingClientRect();
+      clone = slot.cloneNode(true);
+      Object.assign(clone.style, { position:'fixed', left:r.left+'px', top:r.top+'px', width:r.width+'px', opacity:'.85', zIndex:'9999',
+        pointerEvents:'none', borderRadius:'8px', border:'2px dashed var(--honey)', background:'#fff', boxShadow:'0 8px 24px rgba(0,0,0,.2)' });
+      document.body.appendChild(clone);
       slot.classList.add('dragging');
-    }, {passive:false});
-
+    }, { passive:false });
     grip.addEventListener('touchmove', e => {
       e.preventDefault();
-      if (!touchClone) return;
-      const touch = e.touches[0];
-      const dy = touch.clientY - touchStartY;
-      const dx = touch.clientX - touchStartX;
-      const rect = slot.getBoundingClientRect();
-      touchClone.style.top  = (rect.top  + dy) + 'px';
-      touchClone.style.left = (rect.left + dx) + 'px';
-      // Evidenzia slot target
-      touchClone.style.display = 'none';
-      const under = document.elementFromPoint(touch.clientX, touch.clientY);
-      touchClone.style.display = '';
-      document.querySelectorAll('.exercise-slot').forEach(s => s.classList.remove('drag-over'));
-      const target = under?.closest('.exercise-slot');
-      if (target && target !== slot) target.classList.add('drag-over');
-    }, {passive:false});
-
-    grip.addEventListener('touchend', e => {
-      if (!touchClone) return;
-      const touch = e.changedTouches[0];
-      touchClone.style.display = 'none';
-      const under = document.elementFromPoint(touch.clientX, touch.clientY);
-      touchClone.remove(); touchClone = null;
-      slot.classList.remove('dragging');
-      document.querySelectorAll('.exercise-slot').forEach(s => s.classList.remove('drag-over'));
-      const target = under?.closest('.exercise-slot');
-      if (target && target !== slot) {
-        const targetI = parseInt(target.dataset.idx);
-        const targetG = parseInt(target.dataset.giorno);
-        if (dragSrcG === targetG && dragSrcI !== targetI) {
-          const arr = giorni[dragSrcG].esercizi;
-          const [moved] = arr.splice(dragSrcI, 1);
-          arr.splice(targetI, 0, moved);
-        }
-      }
-      renderGiorniContainer();
-    });
+      if (!clone) return;
+      const t = e.touches[0], r = slot.getBoundingClientRect();
+      clone.style.top = (r.top + t.clientY - y0) + 'px';
+      clone.style.left = (r.left + t.clientX - x0) + 'px';
+      clearOver();
+      const tg = sotto(t);
+      if (tg && tg !== slot) tg.classList.add('drag-over');
+    }, { passive:false });
+    const fine = e => {
+      if (!clone) return;
+      const t = e.changedTouches[0];
+      const tg = sotto(t);
+      clone.remove(); clone = null;
+      slot.classList.remove('dragging'); clearOver();
+      if (tg && tg !== slot) { const j = parseInt(tg.dataset.idx, 10); if (!isNaN(j) && j !== i) { muovi(i, j); return; } }
+      rerender();
+    };
+    grip.addEventListener('touchend', fine);
+    grip.addEventListener('touchcancel', fine);
   });
+}
+function initDragDrop() {
+  const slots = [...document.querySelectorAll('#giorni-container .exercise-slot')].filter(x => parseInt(x.dataset.giorno, 10) === giornoAttivo);
+  bindSlotDrag(slots, () => giorni[giornoAttivo].esercizi, renderGiorniContainer);
+}
+function initModDrag() {
+  bindSlotDrag([...document.querySelectorAll('#mod-giorno-editor .exercise-slot')], () => modGiorni[modGiornoAttivo].esercizi, renderModGiornoEditor);
 }
 
 // ---- PICKER ----
@@ -1999,6 +2007,7 @@ function anteprimaScheda() {
   const ris = buildSchedaHTML(true);
   document.getElementById('preview-content').innerHTML = ris.schedaHtml;
   document.getElementById('btn-prev-modifica').style.display = 'none';
+  document.getElementById('prev-ver-wrap').style.display = 'none';
   openModal('modal-preview');
 }
 
@@ -2146,12 +2155,7 @@ function renderSchede() {
     const totEserc = s.giorni
       ? s.giorni.reduce((acc, g) => acc + g.esercizi.length, 0)
       : (s.esercizi ? s.esercizi.length : 0);
-    const giorniInfo = s.numGiorni > 1
-      ? s.giorni.map((g, i) => {
-          const lbl = g.nome ? `G${i+1}·${g.nome}` : `G${i+1}`;
-          return `<span class="badge badge-gray" style="font-size:10px">${lbl}: ${g.esercizi.length} es.</span>`;
-        }).join(' ')
-      : '';
+    const ngg = s.numGiorni || 1;
     return `<div class="card">
       <div class="card-header">
         <div>
@@ -2160,33 +2164,41 @@ function renderSchede() {
             ${s.updatedAt
               ? '🔄 Aggiornata il '+new Date(s.updatedAt).toLocaleDateString('it-IT')+' · '
               : '📅 '+s.data+' · '}
-            ${s.zona||'area non specificata'} · ${totEserc} esercizi totali
-            ${s.versioni && s.versioni.length
-              ? '<span class="badge badge-honey" style="margin-left:6px">'+s.versioni.length+' version'+(s.versioni.length>1?'i':'e')+'</span>'
-              : ''}
+            ${totEserc} esercizi${s.versioni && s.versioni.length ? ' · ' + (s.versioni.length + 1) + ' versioni' : ''}
           </div>
         </div>
         <div class="btn-group">
           <button class="btn btn-secondary btn-sm" onclick="viewScheda('${s.id}')">👁 Anteprima</button>
           <button class="btn btn-primary btn-sm" onclick="apriModifica('${s.id}')">✏️ Modifica</button>
           <button class="btn btn-secondary btn-sm" onclick="printSaved('${s.id}')">🖨</button>
-          <button class="btn btn-danger btn-sm" onclick="delScheda('${s.id}')">🗑</button>
+          <button class="btn btn-danger btn-sm" onclick="chiediEliminaScheda('${s.id}')" title="Elimina scheda">🗑</button>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center">
-        ${s.ambito === 'riabilitazione' ? '<span class="badge badge-honey">🩺 Riabilitazione</span>' : ''}
         ${s.diagnosi ? '<span class="badge badge-gray">🩺 '+s.diagnosi+'</span>' : ''}
-        ${s.fase ? '<span class="badge badge-gray">'+s.fase+'</span>' : ''}
-        ${s.freq ? '<span class="badge badge-pine">'+s.freq+'</span>' : ''}
-        ${giorniInfo}
+        <span class="badge badge-pine">${ngg} giorn${ngg > 1 ? 'i' : 'o'} a settimana</span>
       </div>
     </div>`;
   }).join('') + modelliHtml();
 }
 
+let anteprimaSchedaId = null;
+function cambiaVersioneAnteprima() {
+  const s = schede.find(x => x.id === anteprimaSchedaId);
+  if (!s) return;
+  const v = document.getElementById('prev-versione').value;
+  document.getElementById('preview-content').innerHTML = v === 'att' ? s.html : (s.versioni[parseInt(v, 10)]?.html || '');
+}
 function viewScheda(id) {
   const s=schede.find(x=>x.id===id); if(!s) return;
   document.getElementById('preview-content').innerHTML=s.html;
+  anteprimaSchedaId = id;
+  const wv = document.getElementById('prev-ver-wrap'), sv = document.getElementById('prev-versione');
+  if (s.versioni && s.versioni.length) {
+    sv.innerHTML = '<option value="att">Versione ' + (s.versioni.length + 1) + ' \u00b7 attuale (' + s.data + ')</option>'
+      + s.versioni.map((v, i) => '<option value="' + i + '">Versione ' + (i + 1) + ' (' + v.data + ')</option>').reverse().join('');
+    sv.value = 'att'; wv.style.display = '';
+  } else { wv.style.display = 'none'; }
   const bm = document.getElementById('btn-prev-modifica');
   bm.style.display = ''; bm.onclick = () => { closeModal('modal-preview'); apriModifica(id); };
   openModal('modal-preview');
@@ -2199,11 +2211,106 @@ async function printSaved(id) {
   await stampaScheda();
 }
 
-function delScheda(id) {
-  if(!confirm('Eliminare questa scheda?')) return;
+// ---- ELIMINAZIONE (con pop-up di conferma) ----
+let _confOk = null;
+function apriConferma({ titolo, testo, avviso, label, onOk }) {
+  document.getElementById('conf-titolo').textContent = titolo;
+  document.getElementById('conf-testo').textContent = testo;
+  const av = document.getElementById('conf-avviso'), chk = document.getElementById('conf-chk');
+  av.textContent = avviso || '';
+  document.getElementById('conf-avviso-wrap').style.display = avviso ? '' : 'none';
+  chk.checked = false;
+  const ok = document.getElementById('conf-ok');
+  ok.textContent = label || 'Elimina';
+  ok.disabled = !!avviso;
+  _confOk = onOk;
+  openModal('modal-conferma');
+}
+function confermaOk() { const f = _confOk; _confOk = null; closeModal('modal-conferma'); if (f) f(); }
+function confermaAnnulla() { _confOk = null; closeModal('modal-conferma'); }
+
+async function accessoAttivoDi(nome) {
+  try {
+    if (!(await adminPronto())) return false;
+    const { data } = await sb.from('accessi_pazienti').select('paziente,stato,scadenza').eq('paziente', nome);
+    const a = (data || [])[0];
+    return !!a && a.stato === 'attivo' && (!a.scadenza || a.scadenza >= oggiIso());
+  } catch (e) { return false; }
+}
+function ultimaSchedaDi(nome) {
+  const l = schedePaz().filter(x => x.nome === nome);
+  return l.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))[0];
+}
+function rimuoviScheda(id) {
   markDeleted('ps_del_schede', id);
-  delete pending.sc[id]; savePending();
-  schede=schede.filter(x=>x.id!==id); saveAll(); renderSchede();
+  delete pending.sc[id];
+  schede = schede.filter(x => x.id !== id);
+}
+function aggiornaListeSchede() { saveAll(); renderSchede(); if (document.getElementById('page-pazienti').classList.contains('active')) renderPazienti(); }
+
+async function chiediEliminaScheda(id, chiudiModifica) {
+  const s = schede.find(x => x.id === id);
+  if (!s) return;
+  const ultima = ultimaSchedaDi(s.nome);
+  const attivo = ultima && ultima.id === id ? await accessoAttivoDi(s.nome) : false;
+  const nv = (s.versioni || []).length;
+  apriConferma({
+    titolo: 'Eliminare la scheda?',
+    testo: 'Scheda di ' + s.nome + ' del ' + s.data + (nv ? ', con le sue ' + nv + ' versioni precedenti' : '') + '. L\'operazione non si può annullare.',
+    avviso: attivo ? s.nome + ' ha un accesso attivo e questa è la scheda che vede adesso dal suo link. Se la elimini non la vedrà più.' : '',
+    onOk: () => { rimuoviScheda(id); savePending(); if (chiudiModifica) closeModal('modal-modifica'); aggiornaListeSchede(); showToast('🗑 Scheda eliminata'); }
+  });
+}
+
+async function chiediEliminaPaziente(nomeEnc) {
+  const nome = decodeURIComponent(nomeEnc);
+  const sc = schedePaz().filter(x => x.nome === nome);
+  const nv = sc.reduce((a, x) => a + (x.versioni || []).length, 0);
+  const attivo = await accessoAttivoDi(nome);
+  apriConferma({
+    titolo: 'Eliminare il paziente?',
+    testo: nome + ': ' + sc.length + (sc.length === 1 ? ' scheda' : ' schede') + (nv ? ' e ' + nv + ' versioni precedenti' : '') + ' verranno eliminate, insieme all\'eventuale accesso. L\'operazione non si può annullare.',
+    avviso: attivo ? nome + ' ha un accesso attivo: il suo link smetterà di funzionare e non vedrà più nessuna scheda.' : '',
+    onOk: async () => {
+      sc.forEach(x => rimuoviScheda(x.id));
+      savePending();
+      try { if (await adminPronto()) await sb.from('accessi_pazienti').delete().eq('paziente', nome); } catch (e) {}
+      aggiornaListeSchede();
+      showToast('🗑 Paziente eliminato');
+    }
+  });
+}
+
+async function chiediEliminaVersione(id, idx) {
+  const s = schede.find(x => x.id === id);
+  if (!s) return;
+  const prev = s.versioni || [];
+  if (idx === 'att') {
+    if (!prev.length) { chiediEliminaScheda(id, true); return; }
+    const ultima = ultimaSchedaDi(s.nome);
+    const attivo = ultima && ultima.id === id ? await accessoAttivoDi(s.nome) : false;
+    apriConferma({
+      titolo: 'Eliminare la versione attuale?',
+      testo: 'Versione ' + (prev.length + 1) + ' del ' + s.data + '. Tornerà attuale la versione ' + prev.length + ' del ' + prev[prev.length - 1].data + '.',
+      avviso: attivo ? s.nome + ' ha un accesso attivo e vede questa versione: dopo l\'eliminazione vedrà la versione precedente.' : '',
+      onOk: () => {
+        const v = prev.pop();
+        s.data = v.data; s.zona = v.zona; s.fase = v.fase; s.noteGen = v.noteGen || '';
+        s.giorni = v.giorni; s.numGiorni = (v.giorni || []).length || 1; s.html = v.html;
+        s.updatedAt = new Date().toISOString();
+        markSc(s.id); saveAll(); renderSchede(); apriModifica(s.id);
+        showToast('🗑 Versione eliminata');
+      }
+    });
+    return;
+  }
+  const i = parseInt(idx, 10), v = prev[i];
+  if (!v) return;
+  apriConferma({
+    titolo: 'Eliminare la versione ' + (i + 1) + '?',
+    testo: 'Versione ' + (i + 1) + ' del ' + v.data + ' di ' + s.nome + '. L\'operazione non si può annullare.',
+    onOk: () => { prev.splice(i, 1); markSc(s.id); saveAll(); renderSchede(); apriModifica(s.id); showToast('🗑 Versione eliminata'); }
+  });
 }
 
 // ---- PAZIENTI ----
@@ -2411,6 +2518,7 @@ function renderPazienti() {
         <div class="btn-group">
           <button class="btn btn-primary btn-sm" onclick="nuovaSchedaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')">➕ Nuova scheda</button>
           <button class="btn btn-secondary btn-sm" onclick="apriAccesso('${encodeURIComponent(n).replace(/'/g,'%27')}')">🔗 Accesso</button>
+          <button class="btn btn-danger btn-sm" onclick="chiediEliminaPaziente('${encodeURIComponent(n).replace(/'/g,'%27')}')" title="Elimina paziente">🗑 Elimina paziente</button>
         </div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
@@ -2419,7 +2527,7 @@ function renderPazienti() {
             ? s.giorni.reduce((a,g)=>a+g.esercizi.length,0)
             : (s.esercizi?s.esercizi.length:0);
           const gg = s.numGiorni > 1 ? ` · ${s.numGiorni}gg` : '';
-          return `<div class="btn-group" style="gap:0"><button class="btn btn-secondary btn-sm" style="border-top-right-radius:0;border-bottom-right-radius:0" onclick="viewScheda('${s.id}')">${s.data} — ${s.zona||'—'} (${totE} es.${gg})</button><button class="btn btn-primary btn-sm" style="border-top-left-radius:0;border-bottom-left-radius:0" onclick="apriModifica('${s.id}')" title="Modifica">✏️</button></div>`;
+          return `<div class="btn-group" style="gap:0"><button class="btn btn-secondary btn-sm" style="border-top-right-radius:0;border-bottom-right-radius:0" onclick="viewScheda('${s.id}')">${s.data} — ${s.zona||'—'} (${totE} es.${gg})</button><button class="btn btn-primary btn-sm" onclick="apriModifica('${s.id}')" title="Modifica" style="border-radius:0">✏️</button><button class="btn btn-danger btn-sm" style="border-top-left-radius:0;border-bottom-left-radius:0" onclick="chiediEliminaScheda('${s.id}')" title="Elimina scheda">🗑</button></div>`;
         }).join('')}
       </div>
     </div>`;
@@ -2507,46 +2615,35 @@ function renderStorico(s) {
   const el   = document.getElementById('mod-storico');
   if (!s.versioni || !s.versioni.length) { wrap.style.display = 'none'; return; }
   wrap.style.display = '';
-  el.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:6px">
-      <!-- Versione originale -->
-      <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--gray50);border:1px solid var(--alaba);border-radius:7px">
-        <span style="font-size:18px">🏷</span>
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:600">Versione originale</div>
-          <div style="font-size:11px;color:var(--gray600)">${s.data} · ${
-            s.giorni ? s.giorni.reduce((a,g)=>a+g.esercizi.length,0) : (s.esercizi||[]).length
-          } esercizi</div>
-        </div>
-        <button class="btn btn-secondary btn-sm" onclick="viewSchedaVersione('${s.id}','orig')">👁 Vedi</button>
+  const nEs = g => (g || []).reduce((a, x) => a + x.esercizi.length, 0);
+  const riga = (bg, titolo, sub, idx) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:${bg};border:1px solid var(--alaba);border-radius:8px">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:600">${titolo}</div>
+        <div style="font-size:11px;color:var(--gray600)">${sub}</div>
       </div>
-      ${s.versioni.map((v, i) => `
-        <div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--pine-xl);border:1px solid var(--alaba);border-radius:7px">
-          <span style="font-size:18px">📝</span>
-          <div style="flex:1">
-            <div style="font-size:13px;font-weight:600">Versione ${i+2}</div>
-            <div style="font-size:11px;color:var(--gray600)">${v.data} · ${
-              v.giorni ? v.giorni.reduce((a,g)=>a+g.esercizi.length,0) : 0
-            } esercizi${v.nota ? ' · ' + v.nota : ''}</div>
-          </div>
-          <button class="btn btn-secondary btn-sm" onclick="viewSchedaVersione('${s.id}',${i})">👁 Vedi</button>
-        </div>
-      `).join('')}
+      <button class="btn btn-secondary btn-sm" onclick="viewSchedaVersione('${s.id}','${idx}')">👁 Vedi</button>
+      <button class="btn btn-danger btn-sm" onclick="chiediEliminaVersione('${s.id}','${idx}')" title="Elimina versione">🗑</button>
     </div>`;
+  el.innerHTML = '<div style="display:flex;flex-direction:column;gap:6px">'
+    + riga('var(--pine-xl)', 'Versione ' + (s.versioni.length + 1) + ' \u00b7 attuale', s.data + ' \u00b7 ' + nEs(s.giorni || [{ esercizi: s.esercizi || [] }]) + ' esercizi', 'att')
+    + s.versioni.map((v, i) => riga('var(--gray50)', 'Versione ' + (i + 1), v.data + ' \u00b7 ' + nEs(v.giorni) + ' esercizi' + (v.nota ? ' \u00b7 ' + v.nota : ''), i)).reverse().join('')
+    + '</div>';
 }
 
 function viewSchedaVersione(id, verIdx) {
   const s = schede.find(x => x.id === id);
   if (!s) return;
   let htmlContent;
-  if (verIdx === 'orig') {
+  if (verIdx === 'att' || verIdx === 'orig') {
     htmlContent = s.html;
   } else {
-    htmlContent = s.versioni[verIdx]?.html || '';
+    htmlContent = s.versioni[parseInt(verIdx, 10)]?.html || '';
   }
   document.getElementById('preview-content').innerHTML = htmlContent;
   closeModal('modal-modifica');
   document.getElementById('btn-prev-modifica').style.display = 'none';
+  document.getElementById('prev-ver-wrap').style.display = 'none';
   openModal('modal-preview');
 }
 
@@ -2574,8 +2671,8 @@ function renderModGiornoEditor() {
     return;
   }
   el.innerHTML = giorno.esercizi.map((e, i) => `
-    <div class="exercise-slot" style="margin-bottom:6px">
-      <span class="grip">⠿</span>
+    <div class="exercise-slot" data-idx="${i}" style="margin-bottom:6px">
+      <span class="grip" title="Trascina per riordinare">⠿</span>
       <div class="slot-name" style="flex:1;font-size:13px;font-weight:600;color:var(--pine)">${e.nome}</div>
       <div class="slot-params" style="display:flex;gap:8px;align-items:center">
         <div class="slot-param">
@@ -2611,6 +2708,7 @@ function renderModGiornoEditor() {
       </div>
       <button class="btn btn-danger btn-sm" onclick="modRmSlot(${i})">✕</button>
     </div>`).join('');
+  initModDrag();
 }
 
 function modUpSlot(i, key, val) {
