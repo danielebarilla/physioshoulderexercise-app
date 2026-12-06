@@ -529,6 +529,10 @@
         <div class="card-title" style="margin-bottom:11px">Aggiungi esercizio</div>
         <div class="form-grid" style="margin-bottom:9px">
           <div class="field full">
+            <label>Cerca esercizio</label>
+            <input id="g-cerca" type="search" placeholder="Cerca per nome" autocomplete="off" oninput="renderPicker()">
+          </div>
+          <div class="field full">
             <label>Zona</label>
             <select id="g-zona-specifica" onchange="renderPicker()">
               <option value="">Tutte le zone</option>
@@ -791,6 +795,7 @@
 
       <!-- Aggiungi esercizio in modifica -->
       <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
+        <input id="mod-cerca" type="search" placeholder="Cerca esercizio" autocomplete="off" oninput="renderModPicker()" style="flex:1 1 100%;min-width:120px">
         <select id="mod-zona-specifica" onchange="renderModPicker()" style="flex:1;min-width:120px">
           <option value="">Tutte le zone</option>
         </select>
@@ -1716,14 +1721,19 @@ function setAmbitoScheda(a) {
   if (typeof renderSelectModelli === 'function') renderSelectModelli();
 }
 
+// testo senza maiuscole/accenti per le ricerche
+function normTxt(t) { return (t || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+
 function renderPicker() {
   const zonaSpec  = document.getElementById('g-zona-specifica')?.value || '';
+  const q         = normTxt(document.getElementById('g-cerca')?.value);
   const mat       = document.getElementById('g-mat')?.value || '';
   let opts = esercizi.filter(e => (e.ambito || 'palestra') === gAmbito);
   if (zonaSpec)  opts = opts.filter(e => e.zona === zonaSpec);
+  if (q)         opts = opts.filter(e => normTxt(e.nome).includes(q));
   if (mat)       opts = opts.filter(e => (e.mat||'').toLowerCase().includes(mat.toLowerCase()));
   document.getElementById('g-picker').innerHTML =
-    '<option value="">— scegli esercizio dal database —</option>' +
+    '<option value="">— scegli esercizio (' + opts.length + ') —</option>' +
     opts.map(e => `<option value="${e.id}">${e.nome} [${e.zona||''}]</option>`).join('');
 }
 
@@ -1872,6 +1882,7 @@ function resetScheda() {
   if (!confirm('Resettare tutta la scheda?')) return;
   giorni = Array.from({length: numGiorni}, () => ({ nome: '', esercizi: [] }));
   setDatiPazienteForm({});
+  document.getElementById('g-cerca').value = '';
   document.getElementById('g-modello').value = '';
   document.getElementById('g-note-generali').value = '';
   document.getElementById('g-obiettivi').value = '';
@@ -2508,9 +2519,11 @@ function updateModZonaSpecifica() {
 
 function renderModPicker() {
   const zonaSpec = document.getElementById('mod-zona-specifica')?.value || '';
+  const q        = normTxt(document.getElementById('mod-cerca')?.value);
   const mat      = document.getElementById('mod-mat')?.value || '';
   let opts = esercizi.filter(e => (e.ambito || 'palestra') === ((schede.find(x => x.id === schedaInModifica) || {}).ambito || 'palestra'));
   if (zonaSpec) opts = opts.filter(e => e.zona === zonaSpec);
+  if (q)        opts = opts.filter(e => normTxt(e.nome).includes(q));
   if (mat)      opts = opts.filter(e => (e.mat||'').toLowerCase().includes(mat.toLowerCase()));
   document.getElementById('mod-picker').innerHTML =
     '<option value="">— scegli esercizio —</option>' +
@@ -2554,6 +2567,7 @@ function apriModifica(id) {
   renderStorico(s);
 
   // Popola picker modifica
+  const mc = document.getElementById('mod-cerca'); if (mc) mc.value = '';
   updateModZonaSpecifica();
 
   renderModGiornoTabs();
